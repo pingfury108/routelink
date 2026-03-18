@@ -1,0 +1,52 @@
+repos:
+  - repo: local
+    hooks:
+      # Go hooks
+      - id: go-fmt
+        name: go fmt
+        entry: go fmt ./...
+        language: golang
+        types: [go]
+        pass_filenames: false
+
+      - id: go-vet
+        name: go vet
+        entry: go vet ./...
+        language: golang
+        types: [go]
+        pass_filenames: false
+
+      - id: go-mod-tidy
+        name: go mod tidy
+        entry: go mod tidy
+        language: golang
+        files: '^(go\.mod|go\.sum)$'
+        pass_filenames: false
+
+      # Frontend hooks
+      - id: frontend-lint
+        name: frontend lint
+        entry: sh -c 'cd frontend && pnpm lint'
+        language: system
+        files: '^frontend/.*\.(ts|tsx|js|jsx)$'
+        pass_filenames: false
+
+      - id: frontend-type-check
+        name: frontend type check
+        entry: sh -c 'cd frontend && pnpm tsc --noEmit'
+        language: system
+        files: '^frontend/.*\.(ts|tsx)$'
+        pass_filenames: false
+
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: '^(frontend/dist/|.*\.md)$'
+      - id: end-of-file-fixer
+        exclude: '^(frontend/dist/|.*\.md)$'
+      - id: check-yaml
+      - id: check-json
+        files: 'frontend/.*\.json$'
+      - id: check-added-large-files
+        args: ['--maxkb=1000']

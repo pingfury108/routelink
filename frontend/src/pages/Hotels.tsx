@@ -1,0 +1,351 @@
+import { useState, useEffect } from 'react'
+import { hotelsApi, type Hotel, type RoomType, type SeasonalPrice } from '../api'
+
+export function Hotels() {
+  const [hotels, setHotels] = useState<Hotel[]>([])
+  const [loading, setLoading] = useState(true)
+  const [showModal, setShowModal] = useState(false)
+  const [editingHotel, setEditingHotel] = useState<Hotel | null>(null)
+  const [showDetail, setShowDetail] = useState<Hotel | null>(null)
+  const [roomTypes, setRoomTypes] = useState<RoomType[]>([])
+  const [seasonalPrices, setSeasonalPrices] = useState<SeasonalPrice[]>([])
+  const [selectedRoomTypeId, setSelectedRoomTypeId] = useState<number | null>(null)
+
+  const [formData, setFormData] = useState({
+    name: '',
+    city: '',
+    address: '',
+    contact_name: '',
+    contact_phone: '',
+    status: 'active' as const,
+  })
+
+  const [priceForm, setPriceForm] = useState({
+    month: 1,
+    price: 0,
+  })
+
+  useEffect(() => {
+    loadHotels()
+  }, [])
+
+  const loadHotels = async () => {
+    setLoading(true)
+    try {
+      const res = await hotelsApi.list({ page_size: 100 })
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      setHotels((res as any).data || [])
+    } catch (err) {
+      console.error('Failed to load hotels:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const loadRoomTypes = async (hotelId: number) => {
+    try {
+      const res = await hotelsApi.listRoomTypes(hotelId)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      setRoomTypes((res as any).data || [])
+    } catch (err) {
+      console.error('Failed to load room types:', err)
+    }
+  }
+
+  const loadSeasonalPrices = async (roomTypeId: number) => {
+    try {
+      const res = await hotelsApi.getSeasonalPrices(roomTypeId)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      setSeasonalPrices((res as any).data || [])
+    } catch (err) {
+      console.error('Failed to load prices:', err)
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    try {
+      if (editingHotel) {
+        await hotelsApi.update(editingHotel.id, formData)
+      } else {
+        await hotelsApi.create(formData)
+      }
+      setShowModal(false)
+      setEditingHotel(null)
+      setFormData({ name: '', city: '', address: '', contact_name: '', contact_phone: '', status: 'active' })
+      loadHotels()
+    } catch (err) {
+      alert('保存失败')
+    }
+  }
+
+  const handleEdit = (hotel: Hotel) => {
+    setEditingHotel(hotel)
+    setFormData({
+      name: hotel.name,
+      city: hotel.city,
+      address: hotel.address || '',
+      contact_name: hotel.contact_name || '',
+      contact_phone: hotel.contact_phone || '',
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      status: hotel.status as any,
+    })
+    setShowModal(true)
+  }
+
+  const handleDelete = async (id: number) => {
+    if (!confirm('确定删除该酒店？')) return
+    try {
+      await hotelsApi.delete(id)
+      loadHotels()
+    } catch (err) {
+      alert('删除失败')
+    }
+  }
+
+  const openDetail = async (hotel: Hotel) => {
+    setShowDetail(hotel)
+    await loadRoomTypes(hotel.id)
+    setSelectedRoomTypeId(null)
+    setSeasonalPrices([])
+  }
+
+  const selectRoomType = async (roomTypeId: number) => {
+    setSelectedRoomTypeId(roomTypeId)
+    await loadSeasonalPrices(roomTypeId)
+  }
+
+  const handleSetPrice = async () => {
+    if (!selectedRoomTypeId) return
+    try {
+      await hotelsApi.setSeasonalPrice(selectedRoomTypeId, priceForm.month, priceForm.price)
+      await loadSeasonalPrices(selectedRoomTypeId)
+      alert('价格设置成功')
+    } catch (err) {
+      alert('设置失败')
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-between items-center">
+        <h1 className="text-2xl font-bold">酒店管理</h1>
+        <button
+          className="btn btn-primary"
+          onClick={() => {
+            setEditingHotel(null)
+            setFormData({ name: '', city: '', address: '', contact_name: '', contact_phone: '', status: 'active' })
+            setShowModal(true)
+          }}
+        >
+          添加酒店
+        </button>
+      </div>
+
+      {loading ? (
+        <div className="flex justify-center"><span className="loading loading-spinner"></span></div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="table table-zebra">
+            <thead>
+              <tr>
+                <th>城市</th>
+                <th>酒店名称</th>
+                <th>地址</th>
+                <th>联系人</th>
+                <th>联系电话</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {hotels.map((hotel) => (
+                <tr key={hotel.id}>
+                  <td>{hotel.city}</td>
+                  <td className="font-medium">{hotel.name}</td>
+                  <td>{hotel.address || '-'}</td>
+                  <td>{hotel.contact_name || '-'}</td>
+                  <td>{hotel.contact_phone || '-'}</td>
+                  <td>
+                    <span className={`badge ${hotel.status === 'active' ? 'badge-success' : 'badge-ghost'}`}>
+                      {hotel.status === 'active' ? '正常' : '停用'}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="flex gap-2">
+                      <button className="btn btn-xs btn-ghost" onClick={() => openDetail(hotel)}>
+                        详情
+                      </button>
+                      <button className="btn btn-xs btn-ghost" onClick={() => handleEdit(hotel)}>
+                        编辑
+                      </button>
+                      <button className="btn btn-xs btn-error btn-ghost" onClick={() => handleDelete(hotel.id)}>
+                        删除
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* 添加/编辑模态框 */}
+      {showModal && (
+        <div className="modal modal-open">
+          <div className="modal-box">
+            <h3 className="font-bold text-lg">{editingHotel ? '编辑酒店' : '添加酒店'}</h3>
+            <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="form-control">
+                  <label className="label"><span className="label-text">酒店名称 *</span></label>
+                  <input
+                    type="text"
+                    className="input input-bordered"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="form-control">
+                  <label className="label"><span className="label-text">城市 *</span></label>
+                  <input
+                    type="text"
+                    className="input input-bordered"
+                    value={formData.city}
+                    onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="form-control">
+                <label className="label"><span className="label-text">地址</span></label>
+                <input
+                  type="text"
+                  className="input input-bordered"
+                  value={formData.address}
+                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="form-control">
+                  <label className="label"><span className="label-text">联系人</span></label>
+                  <input
+                    type="text"
+                    className="input input-bordered"
+                    value={formData.contact_name}
+                    onChange={(e) => setFormData({ ...formData, contact_name: e.target.value })}
+                  />
+                </div>
+                <div className="form-control">
+                  <label className="label"><span className="label-text">联系电话</span></label>
+                  <input
+                    type="text"
+                    className="input input-bordered"
+                    value={formData.contact_phone}
+                    onChange={(e) => setFormData({ ...formData, contact_phone: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="modal-action">
+                <button type="button" className="btn" onClick={() => setShowModal(false)}>取消</button>
+                <button type="submit" className="btn btn-primary">保存</button>
+              </div>
+            </form>
+          </div>
+          <div className="modal-backdrop" onClick={() => setShowModal(false)}></div>
+        </div>
+      )}
+
+      {/* 详情模态框 */}
+      {showDetail && (
+        <div className="modal modal-open">
+          <div className="modal-box max-w-3xl">
+            <h3 className="font-bold text-lg">{showDetail.name}</h3>
+            <p className="text-sm text-base-content/70">{showDetail.city} · {showDetail.address}</p>
+
+            <div className="divider">房型管理</div>
+
+            <div className="space-y-4">
+              {/* 房型列表 */}
+              <div className="overflow-x-auto">
+                <table className="table table-sm">
+                  <thead>
+                    <tr>
+                      <th>房型</th>
+                      <th>基础价格</th>
+                      <th>容纳人数</th>
+                      <th>操作</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {roomTypes.map((rt) => (
+                      <tr
+                        key={rt.id}
+                        className={selectedRoomTypeId === rt.id ? 'bg-primary/10' : ''}
+                        onClick={() => selectRoomType(rt.id)}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <td>{rt.name}</td>
+                        <td>¥{(rt.base_price / 100).toFixed(2)}</td>
+                        <td>{rt.capacity}人</td>
+                        <td>
+                          <button className="btn btn-xs btn-ghost" onClick={() => selectRoomType(rt.id)}>
+                            设置价格
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* 季节价格设置 */}
+              {selectedRoomTypeId && (
+                <div className="bg-base-200 p-4 rounded-lg">
+                  <h4 className="font-medium mb-2">季节价格设置</h4>
+                  <div className="flex gap-2 mb-4">
+                    <select
+                      className="select select-sm select-bordered"
+                      value={priceForm.month}
+                      onChange={(e) => setPriceForm({ ...priceForm, month: parseInt(e.target.value) })}
+                    >
+                      {Array.from({ length: 12 }, (_, i) => (
+                        <option key={i + 1} value={i + 1}>{i + 1}月</option>
+                      ))}
+                    </select>
+                    <input
+                      type="number"
+                      className="input input-sm input-bordered"
+                      placeholder="价格(分)"
+                      value={priceForm.price}
+                      onChange={(e) => setPriceForm({ ...priceForm, price: parseInt(e.target.value) || 0 })}
+                    />
+                    <button className="btn btn-sm btn-primary" onClick={handleSetPrice}>
+                      设置
+                    </button>
+                  </div>
+
+                  {/* 已设置的价格 */}
+                  <div className="grid grid-cols-6 gap-2">
+                    {seasonalPrices.map((sp) => (
+                      <div key={sp.month} className="badge badge-outline">
+                        {sp.month}月: ¥{(sp.price / 100).toFixed(0)}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="modal-action">
+              <button className="btn" onClick={() => setShowDetail(null)}>关闭</button>
+            </div>
+          </div>
+          <div className="modal-backdrop" onClick={() => setShowDetail(null)}></div>
+        </div>
+      )}
+    </div>
+  )
+}

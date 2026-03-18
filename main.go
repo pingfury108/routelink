@@ -16,6 +16,7 @@ import (
 
 	"routelink/handlers"
 	"routelink/internal/database"
+	"routelink/internal/repository"
 	"routelink/middleware"
 	"routelink/services"
 )
@@ -110,23 +111,37 @@ func runServer(c *cli.Context) error {
 	}
 	defer database.Close()
 
-	// TODO: 同步数据库表结构
-	// if err := database.SyncModels(
-	// 	new(repository.XXX),
-	// ); err != nil {
-	// 	slog.Error("Failed to sync database models", "error", err)
-	// 	return err
-	// }
+	// 同步数据库表结构
+	if err := database.SyncModels(
+		new(repository.Hotel),
+		new(repository.RoomType),
+		new(repository.SeasonalPrice),
+		new(repository.Route),
+		new(repository.Waypoint),
+		new(repository.Coordinator),
+		new(repository.TourGroup),
+		new(repository.RoomRequirement),
+		new(repository.RoomBooking),
+	); err != nil {
+		slog.Error("Failed to sync database models", "error", err)
+		return err
+	}
 
 	// 依赖注入
 	adminKey := c.String("admin-key")
 	authService := services.NewAuthService(adminKey)
-	// TODO: 添加其他服务
-	// xxxService := services.NewXXXService()
+	hotelService := services.NewHotelService()
+	routeService := services.NewRouteService()
+	coordinatorService := services.NewCoordinatorService()
+	tourGroupService := services.NewTourGroupService()
+	roomService := services.NewRoomService()
 
 	authHandler := handlers.NewAuthHandler(authService)
-	// TODO: 添加其他处理器
-	// xxxHandler := handlers.NewXXXHandler(xxxService)
+	hotelHandler := handlers.NewHotelHandler(hotelService)
+	routeHandler := handlers.NewRouteHandler(routeService)
+	coordinatorHandler := handlers.NewCoordinatorHandler(coordinatorService)
+	tourGroupHandler := handlers.NewTourGroupHandler(tourGroupService)
+	roomHandler := handlers.NewRoomHandler(roomService)
 
 	// 设置路由
 	r := gin.New()
@@ -138,13 +153,69 @@ func runServer(c *cli.Context) error {
 	{
 		api.POST("/auth/validate", authHandler.Validate)
 
-		// TODO: 添加业务路由组
-		// xxx := api.Group("/xxx")
-		// xxx.Use(middleware.AuthMiddleware(authService))
-		// {
-		// 	xxx.GET("", xxxHandler.GetList)
-		// 	xxx.POST("", xxxHandler.Create)
-		// }
+		// 酒店路由
+		hotels := api.Group("/hotels")
+		hotels.Use(middleware.AuthMiddleware(authService))
+		{
+			hotels.GET("", hotelHandler.ListHotels)
+			hotels.POST("", hotelHandler.CreateHotel)
+			hotels.GET("/:id", hotelHandler.GetHotel)
+			hotels.PUT("/:id", hotelHandler.UpdateHotel)
+			hotels.DELETE("/:id", hotelHandler.DeleteHotel)
+			hotels.GET("/:id/room-types", hotelHandler.ListRoomTypes)
+			hotels.POST("/:id/room-types", hotelHandler.CreateRoomType)
+			hotels.GET("/room-types/:roomTypeId/prices", hotelHandler.GetSeasonalPrices)
+			hotels.POST("/room-types/:roomTypeId/prices", hotelHandler.SetSeasonalPrice)
+		}
+
+		// 路线路由
+		routes := api.Group("/routes")
+		routes.Use(middleware.AuthMiddleware(authService))
+		{
+			routes.GET("", routeHandler.ListRoutes)
+			routes.POST("", routeHandler.CreateRoute)
+			routes.GET("/:id", routeHandler.GetRoute)
+			routes.PUT("/:id", routeHandler.UpdateRoute)
+			routes.DELETE("/:id", routeHandler.DeleteRoute)
+			routes.PUT("/:id/waypoints", routeHandler.UpdateWaypoints)
+		}
+
+		// 计调路由
+		coordinators := api.Group("/coordinators")
+		coordinators.Use(middleware.AuthMiddleware(authService))
+		{
+			coordinators.GET("", coordinatorHandler.ListCoordinators)
+			coordinators.POST("", coordinatorHandler.CreateCoordinator)
+			coordinators.PUT("/:id", coordinatorHandler.UpdateCoordinator)
+			coordinators.DELETE("/:id", coordinatorHandler.DeleteCoordinator)
+		}
+
+		// 旅行团路由
+		groups := api.Group("/tour-groups")
+		groups.Use(middleware.AuthMiddleware(authService))
+		{
+			groups.GET("", tourGroupHandler.ListTourGroups)
+			groups.POST("", tourGroupHandler.CreateTourGroup)
+			groups.GET("/:id", tourGroupHandler.GetTourGroup)
+			groups.PUT("/:id", tourGroupHandler.UpdateTourGroup)
+			groups.DELETE("/:id", tourGroupHandler.DeleteTourGroup)
+			groups.GET("/:id/room-requirements", tourGroupHandler.GetRoomRequirements)
+			groups.PUT("/room-requirements/:reqId", tourGroupHandler.UpdateRoomRequirement)
+		}
+
+		// 房间调度路由
+		rooms := api.Group("/rooms")
+		rooms.Use(middleware.AuthMiddleware(authService))
+		{
+			rooms.GET("/daily-needs", roomHandler.GetDailyNeeds)
+			rooms.GET("/calendar", roomHandler.GetCalendarView)
+			rooms.GET("/available-hotels", roomHandler.GetAvailableHotels)
+			rooms.GET("/bookings", roomHandler.ListBookings)
+			rooms.POST("/bookings", roomHandler.CreateBooking)
+			rooms.GET("/bookings/:id", roomHandler.GetBooking)
+			rooms.PUT("/bookings/:id", roomHandler.UpdateBooking)
+			rooms.DELETE("/bookings/:id", roomHandler.CancelBooking)
+		}
 	}
 
 	// 静态文件服务

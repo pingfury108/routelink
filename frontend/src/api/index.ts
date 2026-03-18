@@ -1,0 +1,7 @@
+export { api } from './client'
+export { hotelsApi } from './hotels'
+export { routesApi } from './routes'
+export { coordinatorsApi } from './coordinators'
+export { tourGroupsApi } from './tourGroups'
+export { roomsApi } from './rooms'
+export type * from './types'

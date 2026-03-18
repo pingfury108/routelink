@@ -1,0 +1,154 @@
+package handlers
+
+import (
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"routelink/internal/repository"
+	"routelink/services"
+)
+
+// RoomHandler 房间调度处理器
+type RoomHandler struct {
+	service *services.RoomService
+}
+
+func NewRoomHandler(service *services.RoomService) *RoomHandler {
+	return &RoomHandler{service: service}
+}
+
+// GetDailyNeeds 获取某天的房间需求（按城市汇总）
+func (h *RoomHandler) GetDailyNeeds(c *gin.Context) {
+	dateStr := c.Query("date")
+	city := c.Query("city")
+
+	date, err := time.Parse("2006-01-02", dateStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid date format, use YYYY-MM-DD"})
+		return
+	}
+
+	needs, err := h.service.GetDailyNeeds(date, city)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": needs})
+}
+
+// GetCalendarView 获取日历视图（某月份）
+func (h *RoomHandler) GetCalendarView(c *gin.Context) {
+	monthStr := c.Query("month") // YYYY-MM
+	city := c.Query("city")
+
+	if monthStr == "" {
+		monthStr = time.Now().Format("2006-01")
+	}
+
+	view, err := h.service.GetCalendarView(monthStr, city)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": view})
+}
+
+// GetAvailableHotels 获取某天某城市可用酒店
+func (h *RoomHandler) GetAvailableHotels(c *gin.Context) {
+	dateStr := c.Query("date")
+	city := c.Query("city")
+
+	date, err := time.Parse("2006-01-02", dateStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid date format"})
+		return
+	}
+
+	hotels, err := h.service.GetAvailableHotels(city, date)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": hotels})
+}
+
+// CreateBooking 创建房间预订
+func (h *RoomHandler) CreateBooking(c *gin.Context) {
+	var booking repository.RoomBooking
+	if err := c.ShouldBindJSON(&booking); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.service.CreateBooking(&booking); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, booking)
+}
+
+// GetBooking 获取预订详情
+func (h *RoomHandler) GetBooking(c *gin.Context) {
+	id, _ := strconv.Atoi(c.Param("id"))
+	booking, err := h.service.GetBooking(id)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "booking not found"})
+		return
+	}
+	c.JSON(http.StatusOK, booking)
+}
+
+// UpdateBooking 更新预订
+func (h *RoomHandler) UpdateBooking(c *gin.Context) {
+	id, _ := strconv.Atoi(c.Param("id"))
+	var booking repository.RoomBooking
+	if err := c.ShouldBindJSON(&booking); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	booking.ID = id
+
+	if err := h.service.UpdateBooking(&booking); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, booking)
+}
+
+// CancelBooking 取消预订
+func (h *RoomHandler) CancelBooking(c *gin.Context) {
+	id, _ := strconv.Atoi(c.Param("id"))
+	if err := h.service.CancelBooking(id); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "cancelled"})
+}
+
+// ListBookings 获取预订列表
+func (h *RoomHandler) ListBookings(c *gin.Context) {
+	hotelID, _ := strconv.Atoi(c.Query("hotel_id"))
+	groupID, _ := strconv.Atoi(c.Query("group_id"))
+	dateStr := c.Query("date")
+
+	var date *time.Time
+	if dateStr != "" {
+		d, _ := time.Parse("2006-01-02", dateStr)
+		date = &d
+	}
+
+	bookings, err := h.service.ListBookings(hotelID, groupID, date)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": bookings})
+}

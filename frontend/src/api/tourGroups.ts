@@ -1,0 +1,41 @@
+import { api } from './client'
+import type { TourGroup, RoomRequirement } from './types'
+
+export interface TourGroupListParams {
+  status?: string
+  route_id?: number
+  coordinator_id?: number
+  page?: number
+  page_size?: number
+}
+
+export interface TourGroupListResponse {
+  data: TourGroup[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export const tourGroupsApi = {
+  list: (params?: TourGroupListParams) =>
+    api.get<TourGroupListResponse>('/tour-groups', params as Record<string, string>),
+
+  get: (id: number) =>
+    api.get<TourGroup>(`/tour-groups/${id}`),
+
+  create: (data: Omit<TourGroup, 'id' | 'created_at' | 'updated_at' | 'end_date'>) =>
+    api.post<TourGroup>('/tour-groups', data),
+
+  update: (id: number, data: Partial<TourGroup>) =>
+    api.put<TourGroup>(`/tour-groups/${id}`, data),
+
+  delete: (id: number) =>
+    api.delete<void>(`/tour-groups/${id}`),
+
+  // 房间需求
+  getRoomRequirements: (groupId: number) =>
+    api.get<{ data: RoomRequirement[] }>(`/tour-groups/${groupId}/room-requirements`),
+
+  updateRoomRequirement: (reqId: number, data: { room_type_need?: string; room_count?: number; remark?: string }) =>
+    api.put<void>(`/tour-groups/room-requirements/${reqId}`, data),
+}

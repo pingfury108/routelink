@@ -2,8 +2,10 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { tourGroupsApi, roomsApi, type TourGroup, type RoomRequirement } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
+import { useToast } from '../components/Toast'
 
 export function TourGroupDetail() {
+  const { toast } = useToast()
   const { id } = useParams<{ id: string }>()
   const groupId = parseInt(id || '0')
 
@@ -61,7 +63,7 @@ export function TourGroupDetail() {
       await tourGroupsApi.updateRoomRequirement(reqId, updates)
       loadRequirements()
     } catch (err) {
-      alert('更新失败')
+      toast('更新失败', 'error')
     }
   }
 
@@ -112,7 +114,7 @@ export function TourGroupDetail() {
       setShowBookingModal(false)
       loadRequirements()
     } catch (err) {
-      alert('预订失败')
+      toast('预订失败', 'error')
     }
   }
 

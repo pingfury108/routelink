@@ -21,7 +21,7 @@ func NewHotelHandler(service *services.HotelService) *HotelHandler {
 // ListHotels 获取酒店列表
 func (h *HotelHandler) ListHotels(c *gin.Context) {
 	city := c.Query("city")
-	status := c.DefaultQuery("status", "active")
+	status := c.Query("status")
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
 
@@ -121,6 +121,34 @@ func (h *HotelHandler) CreateRoomType(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusCreated, rt)
+}
+
+// UpdateRoomType 更新房型
+func (h *HotelHandler) UpdateRoomType(c *gin.Context) {
+	roomTypeID, _ := strconv.Atoi(c.Param("roomTypeId"))
+	var rt repository.RoomType
+	if err := c.ShouldBindJSON(&rt); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	rt.ID = roomTypeID
+
+	if err := h.service.UpdateRoomType(&rt); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, rt)
+}
+
+// DeleteRoomType 删除房型
+func (h *HotelHandler) DeleteRoomType(c *gin.Context) {
+	roomTypeID, _ := strconv.Atoi(c.Param("roomTypeId"))
+	if err := h.service.DeleteRoomType(roomTypeID); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "deleted"})
 }
 
 // GetSeasonalPrices 获取房型季节性价格

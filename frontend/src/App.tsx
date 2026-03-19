@@ -9,9 +9,13 @@ import { TourGroupDetail } from './pages/TourGroupDetail'
 import { RoomSchedule } from './pages/RoomSchedule'
 import { Login } from './pages/Login'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { ToastProvider } from './components/Toast'
+import { ConfirmProvider } from './components/ConfirmDialog'
 
 function App() {
   return (
+    <ToastProvider>
+    <ConfirmProvider>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/" element={
@@ -28,6 +32,8 @@ function App() {
         <Route path="room-schedule" element={<RoomSchedule />} />
       </Route>
     </Routes>
+    </ConfirmProvider>
+    </ToastProvider>
   )
 }
 

@@ -38,6 +38,12 @@ export const hotelsApi = {
   createRoomType: (hotelId: number, data: Omit<RoomType, 'id' | 'hotel_id'>) =>
     api.post<RoomType>(`/hotels/${hotelId}/room-types`, data),
 
+  updateRoomType: (roomTypeId: number, data: Partial<RoomType>) =>
+    api.put<RoomType>(`/hotels/room-types/${roomTypeId}`, data),
+
+  deleteRoomType: (roomTypeId: number) =>
+    api.delete<void>(`/hotels/room-types/${roomTypeId}`),
+
   // 季节价格
   getSeasonalPrices: (roomTypeId: number) =>
     api.get<{ data: SeasonalPrice[] }>(`/hotels/room-types/${roomTypeId}/prices`),

@@ -2,8 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { tourGroupsApi, routesApi, coordinatorsApi, type TourGroup, type Route, type Coordinator } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
+import { useToast } from '../components/Toast'
+import { useConfirm } from '../components/ConfirmDialog'
 
 export function TourGroups() {
+  const { toast } = useToast()
+  const { confirm } = useConfirm()
   const [groups, setGroups] = useState<TourGroup[]>([])
   const [routes, setRoutes] = useState<Route[]>([])
   const [coordinators, setCoordinators] = useState<Coordinator[]>([])
@@ -84,17 +88,17 @@ export function TourGroups() {
       })
       loadGroups()
     } catch (err) {
-      alert('保存失败')
+      toast('保存失败', 'error')
     }
   }
 
   const handleDelete = async (id: number) => {
-    if (!confirm('确定删除该团？')) return
+    if (!await confirm({ message: '确定删除该团？', danger: true })) return
     try {
       await tourGroupsApi.delete(id)
       loadGroups()
     } catch (err) {
-      alert('删除失败')
+      toast('删除失败', 'error')
     }
   }
 

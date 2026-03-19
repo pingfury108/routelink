@@ -1,8 +1,12 @@
 import { useState } from 'react'
 import { routesApi, type Route, type Waypoint } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
+import { useToast } from '../components/Toast'
+import { useConfirm } from '../components/ConfirmDialog'
 
 export function RoutesPage() {
+  const { toast } = useToast()
+  const { confirm } = useConfirm()
   const [routes, setRoutes] = useState<Route[]>([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
@@ -58,7 +62,7 @@ export function RoutesPage() {
       })
       loadRoutes()
     } catch (err) {
-      alert(editingRoute ? '更新失败' : '保存失败')
+      toast(editingRoute ? '更新失败' : '保存失败', 'error')
     }
   }
 
@@ -81,12 +85,12 @@ export function RoutesPage() {
   }
 
   const handleDelete = async (id: number) => {
-    if (!confirm('确定删除该路线？')) return
+    if (!await confirm({ message: '确定删除该路线？', danger: true })) return
     try {
       await routesApi.delete(id)
       loadRoutes()
     } catch (err) {
-      alert('删除失败')
+      toast('删除失败', 'error')
     }
   }
 

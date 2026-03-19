@@ -26,7 +26,7 @@ func (Hotel) TableName() string {
 // RoomType 酒店房间类型
 type RoomType struct {
 	ID          int       `xorm:"'id' pk autoincr" json:"id"`
-	HotelID     int       `xorm:"'hotel_id' notnull index" json:"hotel_id" binding:"required"`
+	HotelID     int       `xorm:"'hotel_id' notnull index" json:"hotel_id"`
 	Name        string    `xorm:"'name' notnull" json:"name" binding:"required"` // 如：标准间、大床房
 	BasePrice   int       `xorm:"'base_price' default 0" json:"base_price"`      // 基础价格（分）
 	Capacity    int       `xorm:"'capacity' default 2" json:"capacity"`          // 容纳人数

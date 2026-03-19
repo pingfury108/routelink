@@ -1,8 +1,15 @@
 import { useState } from 'react'
 import { hotelsApi, type Hotel, type RoomType, type SeasonalPrice } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
+import { useToast } from '../components/Toast'
+import { useConfirm } from '../components/ConfirmDialog'
+
+const defaultFormData = { name: '', city: '', address: '', contact_name: '', contact_phone: '', status: 'active' }
+const defaultRtForm = { name: '', base_price: 0, capacity: 2, description: '' }
 
 export function Hotels() {
+  const { toast } = useToast()
+  const { confirm } = useConfirm()
   const [hotels, setHotels] = useState<Hotel[]>([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
@@ -11,20 +18,13 @@ export function Hotels() {
   const [roomTypes, setRoomTypes] = useState<RoomType[]>([])
   const [seasonalPrices, setSeasonalPrices] = useState<SeasonalPrice[]>([])
   const [selectedRoomTypeId, setSelectedRoomTypeId] = useState<number | null>(null)
+  const [editingRoomType, setEditingRoomType] = useState<RoomType | null>(null)
 
-  const [formData, setFormData] = useState({
-    name: '',
-    city: '',
-    address: '',
-    contact_name: '',
-    contact_phone: '',
-    status: 'active' as const,
-  })
+  const [formData, setFormData] = useState({ ...defaultFormData })
+  const [rtForm, setRtForm] = useState({ ...defaultRtForm })
+  const [showRtForm, setShowRtForm] = useState(false)
 
-  const [priceForm, setPriceForm] = useState({
-    month: 1,
-    price: 0,
-  })
+  const [priceForm, setPriceForm] = useState({ month: 1, price: 0 })
 
   useStrictSafeEffect(() => {
     loadHotels()
@@ -73,10 +73,10 @@ export function Hotels() {
       }
       setShowModal(false)
       setEditingHotel(null)
-      setFormData({ name: '', city: '', address: '', contact_name: '', contact_phone: '', status: 'active' })
+      setFormData({ ...defaultFormData })
       loadHotels()
     } catch (err) {
-      alert('保存失败')
+      toast('保存失败', 'error')
     }
   }
 
@@ -88,19 +88,18 @@ export function Hotels() {
       address: hotel.address || '',
       contact_name: hotel.contact_name || '',
       contact_phone: hotel.contact_phone || '',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      status: hotel.status as any,
+      status: hotel.status,
     })
     setShowModal(true)
   }
 
   const handleDelete = async (id: number) => {
-    if (!confirm('确定删除该酒店？')) return
+    if (!await confirm({ message: '确定删除该酒店？', danger: true })) return
     try {
       await hotelsApi.delete(id)
       loadHotels()
     } catch (err) {
-      alert('删除失败')
+      toast('删除失败', 'error')
     }
   }
 
@@ -109,6 +108,8 @@ export function Hotels() {
     await loadRoomTypes(hotel.id)
     setSelectedRoomTypeId(null)
     setSeasonalPrices([])
+    setShowRtForm(false)
+    setEditingRoomType(null)
   }
 
   const selectRoomType = async (roomTypeId: number) => {
@@ -121,10 +122,60 @@ export function Hotels() {
     try {
       await hotelsApi.setSeasonalPrice(selectedRoomTypeId, priceForm.month, priceForm.price)
       await loadSeasonalPrices(selectedRoomTypeId)
-      alert('价格设置成功')
     } catch (err) {
-      alert('设置失败')
+      toast('设置失败', 'error')
     }
+  }
+
+  // 房型 CRUD
+  const openAddRtForm = () => {
+    setEditingRoomType(null)
+    setRtForm({ ...defaultRtForm })
+    setShowRtForm(true)
+  }
+
+  const openEditRtForm = (rt: RoomType) => {
+    setEditingRoomType(rt)
+    setRtForm({ name: rt.name, base_price: rt.base_price, capacity: rt.capacity, description: rt.description || '' })
+    setShowRtForm(true)
+  }
+
+  const handleRtSubmit = async () => {
+    if (!showDetail) return
+    try {
+      if (editingRoomType) {
+        await hotelsApi.updateRoomType(editingRoomType.id, rtForm)
+      } else {
+        await hotelsApi.createRoomType(showDetail.id, rtForm)
+      }
+      setShowRtForm(false)
+      setEditingRoomType(null)
+      setRtForm({ ...defaultRtForm })
+      await loadRoomTypes(showDetail.id)
+    } catch (err) {
+      toast('保存房型失败', 'error')
+    }
+  }
+
+  const handleDeleteRt = async (rtId: number) => {
+    if (!showDetail) return
+    if (!await confirm({ message: '删除房型将同时删除其季节价格，确定？', danger: true })) return
+    try {
+      await hotelsApi.deleteRoomType(rtId)
+      if (selectedRoomTypeId === rtId) {
+        setSelectedRoomTypeId(null)
+        setSeasonalPrices([])
+      }
+      await loadRoomTypes(showDetail.id)
+    } catch (err) {
+      toast('删除失败', 'error')
+    }
+  }
+
+  const closeModal = () => {
+    setShowModal(false)
+    setEditingHotel(null)
+    setFormData({ ...defaultFormData })
   }
 
   return (
@@ -135,7 +186,7 @@ export function Hotels() {
           className="btn btn-primary"
           onClick={() => {
             setEditingHotel(null)
-            setFormData({ name: '', city: '', address: '', contact_name: '', contact_phone: '', status: 'active' })
+            setFormData({ ...defaultFormData })
             setShowModal(true)
           }}
         >
@@ -177,7 +228,7 @@ export function Hotels() {
                       <button className="btn btn-xs btn-ghost" onClick={() => openDetail(hotel)}>
                         详情
                       </button>
-                      <button className="btn btn-xs btn-ghost" onClick={() => handleEdit(hotel)}>
+                      <button className="btn btn-xs btn-ghost btn-primary" onClick={() => handleEdit(hotel)}>
                         编辑
                       </button>
                       <button className="btn btn-xs btn-error btn-ghost" onClick={() => handleDelete(hotel.id)}>
@@ -249,13 +300,26 @@ export function Hotels() {
                   />
                 </div>
               </div>
+              {editingHotel && (
+                <div className="form-control">
+                  <label className="label"><span className="label-text">状态</span></label>
+                  <select
+                    className="select select-bordered"
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                  >
+                    <option value="active">启用</option>
+                    <option value="inactive">停用</option>
+                  </select>
+                </div>
+              )}
               <div className="modal-action">
-                <button type="button" className="btn" onClick={() => setShowModal(false)}>取消</button>
-                <button type="submit" className="btn btn-primary">保存</button>
+                <button type="button" className="btn" onClick={closeModal}>取消</button>
+                <button type="submit" className="btn btn-primary">{editingHotel ? '更新' : '保存'}</button>
               </div>
             </form>
           </div>
-          <div className="modal-backdrop" onClick={() => setShowModal(false)}></div>
+          <div className="modal-backdrop" onClick={closeModal}></div>
         </div>
       )}
 
@@ -285,16 +349,22 @@ export function Hotels() {
                       <tr
                         key={rt.id}
                         className={selectedRoomTypeId === rt.id ? 'bg-primary/10' : ''}
-                        onClick={() => selectRoomType(rt.id)}
-                        style={{ cursor: 'pointer' }}
                       >
                         <td>{rt.name}</td>
                         <td>¥{(rt.base_price / 100).toFixed(2)}</td>
                         <td>{rt.capacity}人</td>
                         <td>
-                          <button className="btn btn-xs btn-ghost" onClick={() => selectRoomType(rt.id)}>
-                            设置价格
-                          </button>
+                          <div className="flex gap-1">
+                            <button className="btn btn-xs btn-ghost" onClick={() => selectRoomType(rt.id)}>
+                              价格
+                            </button>
+                            <button className="btn btn-xs btn-ghost btn-primary" onClick={() => openEditRtForm(rt)}>
+                              编辑
+                            </button>
+                            <button className="btn btn-xs btn-ghost btn-error" onClick={() => handleDeleteRt(rt.id)}>
+                              删除
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -302,10 +372,60 @@ export function Hotels() {
                 </table>
               </div>
 
+              {/* 添加房型按钮 / 表单 */}
+              {showRtForm ? (
+                <div className="bg-base-200 p-4 rounded-lg space-y-3">
+                  <h4 className="font-medium">{editingRoomType ? '编辑房型' : '添加房型'}</h4>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="form-control">
+                      <label className="label"><span className="label-text">房型名称 *</span></label>
+                      <input
+                        type="text"
+                        className="input input-sm input-bordered"
+                        value={rtForm.name}
+                        onChange={(e) => setRtForm({ ...rtForm, name: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div className="form-control">
+                      <label className="label"><span className="label-text">基础价格(分)</span></label>
+                      <input
+                        type="number"
+                        className="input input-sm input-bordered"
+                        value={rtForm.base_price}
+                        onChange={(e) => setRtForm({ ...rtForm, base_price: parseInt(e.target.value) || 0 })}
+                      />
+                    </div>
+                    <div className="form-control">
+                      <label className="label"><span className="label-text">容纳人数</span></label>
+                      <input
+                        type="number"
+                        className="input input-sm input-bordered"
+                        value={rtForm.capacity}
+                        onChange={(e) => setRtForm({ ...rtForm, capacity: parseInt(e.target.value) || 1 })}
+                        min={1}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex gap-2 justify-end">
+                    <button className="btn btn-sm" onClick={() => { setShowRtForm(false); setEditingRoomType(null) }}>取消</button>
+                    <button className="btn btn-sm btn-primary" onClick={handleRtSubmit} disabled={!rtForm.name}>
+                      {editingRoomType ? '更新' : '添加'}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button className="btn btn-sm btn-outline btn-primary" onClick={openAddRtForm}>
+                  添加房型
+                </button>
+              )}
+
               {/* 季节价格设置 */}
               {selectedRoomTypeId && (
                 <div className="bg-base-200 p-4 rounded-lg">
-                  <h4 className="font-medium mb-2">季节价格设置</h4>
+                  <h4 className="font-medium mb-2">
+                    季节价格 - {roomTypes.find(r => r.id === selectedRoomTypeId)?.name}
+                  </h4>
                   <div className="flex gap-2 mb-4">
                     <select
                       className="select select-sm select-bordered"

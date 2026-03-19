@@ -1,8 +1,12 @@
 import { useState } from 'react'
 import { coordinatorsApi, type Coordinator } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
+import { useToast } from '../components/Toast'
+import { useConfirm } from '../components/ConfirmDialog'
 
 export function Coordinators() {
+  const { toast } = useToast()
+  const { confirm } = useConfirm()
   const [coordinators, setCoordinators] = useState<Coordinator[]>([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
@@ -44,7 +48,7 @@ export function Coordinators() {
       setFormData({ name: '', phone: '', status: 'active' })
       loadCoordinators()
     } catch (err) {
-      alert('保存失败')
+      toast('保存失败', 'error')
     }
   }
 
@@ -60,12 +64,12 @@ export function Coordinators() {
   }
 
   const handleDelete = async (id: number) => {
-    if (!confirm('确定删除该计调人员？')) return
+    if (!await confirm({ message: '确定删除该计调人员？', danger: true })) return
     try {
       await coordinatorsApi.delete(id)
       loadCoordinators()
     } catch (err) {
-      alert('删除失败')
+      toast('删除失败', 'error')
     }
   }
 

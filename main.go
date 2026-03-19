@@ -164,6 +164,8 @@ func runServer(c *cli.Context) error {
 			hotels.DELETE("/:id", hotelHandler.DeleteHotel)
 			hotels.GET("/:id/room-types", hotelHandler.ListRoomTypes)
 			hotels.POST("/:id/room-types", hotelHandler.CreateRoomType)
+			hotels.PUT("/room-types/:roomTypeId", hotelHandler.UpdateRoomType)
+			hotels.DELETE("/room-types/:roomTypeId", hotelHandler.DeleteRoomType)
 			hotels.GET("/room-types/:roomTypeId/prices", hotelHandler.GetSeasonalPrices)
 			hotels.POST("/room-types/:roomTypeId/prices", hotelHandler.SetSeasonalPrice)
 		}

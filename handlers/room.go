@@ -107,19 +107,36 @@ func (h *RoomHandler) GetBooking(c *gin.Context) {
 // UpdateBooking 更新预订
 func (h *RoomHandler) UpdateBooking(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("id"))
-	var booking repository.RoomBooking
-	if err := c.ShouldBindJSON(&booking); err != nil {
+	var req struct {
+		HotelID        *int    `json:"hotel_id"`
+		RoomTypeID     *int    `json:"room_type_id"`
+		RoomCount      *int    `json:"room_count"`
+		ConfirmationNo *string `json:"confirmation_no"`
+		ContactPerson  *string `json:"contact_person"`
+		ContactPhone   *string `json:"contact_phone"`
+		Remark         *string `json:"remark"`
+		Status         *string `json:"status"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	booking.ID = id
 
-	if err := h.service.UpdateBooking(&booking); err != nil {
+	if err := h.service.UpdateBooking(id, services.BookingPatch{
+		HotelID:        req.HotelID,
+		RoomTypeID:     req.RoomTypeID,
+		RoomCount:      req.RoomCount,
+		ConfirmationNo: req.ConfirmationNo,
+		ContactPerson:  req.ContactPerson,
+		ContactPhone:   req.ContactPhone,
+		Remark:         req.Remark,
+		Status:         req.Status,
+	}); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusOK, booking)
+	c.JSON(http.StatusOK, gin.H{"message": "updated"})
 }
 
 // CancelBooking 取消预订

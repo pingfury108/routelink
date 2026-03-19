@@ -1,6 +1,7 @@
 package services
 
 import (
+	"fmt"
 	"routelink/internal/database"
 	"routelink/internal/repository"
 	"xorm.io/xorm"
@@ -206,6 +207,39 @@ func (s *TourGroupService) UpdateTourGroup(group *repository.TourGroup) error {
 	return err
 }
 
+// UpdateTourGroupStatus 更新旅行团状态（允许人工在有效状态间切换）
+func (s *TourGroupService) UpdateTourGroupStatus(id int, nextStatus string) error {
+	group := &repository.TourGroup{}
+	has, err := database.Engine.ID(id).Get(group)
+	if err != nil {
+		return err
+	}
+	if !has {
+		return fmt.Errorf("tour group not found")
+	}
+
+	validStatuses := map[string]bool{
+		"planned":   true,
+		"confirmed": true,
+		"ongoing":   true,
+		"completed": true,
+		"cancelled": true,
+	}
+
+	if group.Status == nextStatus {
+		return nil
+	}
+
+	if !validStatuses[nextStatus] {
+		return fmt.Errorf("invalid status: %s", nextStatus)
+	}
+
+	_, err = database.Engine.ID(id).Cols("status").Update(&repository.TourGroup{
+		Status: nextStatus,
+	})
+	return err
+}
+
 // DeleteTourGroup 删除旅行团
 func (s *TourGroupService) DeleteTourGroup(id int) error {
 	session := database.Engine.NewSession()
@@ -271,7 +305,10 @@ func (s *TourGroupService) GetRoomRequirements(groupID int) ([]*repository.RoomR
 		}
 	}
 
-	// 加载关联的预订信息
+	// 加载关联的预订信息并计算需求状态
+	allBookings := make([]*repository.RoomBooking, 0)
+	hotelIDSet := make(map[int]struct{})
+	roomTypeIDSet := make(map[int]struct{})
 	for _, req := range requirements {
 		var bookings []*repository.RoomBooking
 		err := database.Engine.Where("room_requirement_id = ?", req.ID).Find(&bookings)
@@ -291,18 +328,73 @@ func (s *TourGroupService) GetRoomRequirements(groupID int) ([]*repository.RoomR
 			}
 		}
 		req.Bookings = bookings
+		for _, b := range bookings {
+			allBookings = append(allBookings, b)
+			hotelIDSet[b.HotelID] = struct{}{}
+			roomTypeIDSet[b.RoomTypeID] = struct{}{}
+		}
+	}
+
+	// 为预订记录补充酒店/房型展示信息，避免前端列表出现空值
+	if len(allBookings) > 0 {
+		hotelIDs := make([]int, 0, len(hotelIDSet))
+		for id := range hotelIDSet {
+			hotelIDs = append(hotelIDs, id)
+		}
+		roomTypeIDs := make([]int, 0, len(roomTypeIDSet))
+		for id := range roomTypeIDSet {
+			roomTypeIDs = append(roomTypeIDs, id)
+		}
+
+		hotelMap := make(map[int]*repository.Hotel)
+		if len(hotelIDs) > 0 {
+			var hotels []*repository.Hotel
+			if err := database.Engine.In("id", hotelIDs).Find(&hotels); err == nil {
+				for _, h := range hotels {
+					hotelMap[h.ID] = h
+				}
+			}
+		}
+
+		roomTypeMap := make(map[int]*repository.RoomType)
+		if len(roomTypeIDs) > 0 {
+			var roomTypes []*repository.RoomType
+			if err := database.Engine.In("id", roomTypeIDs).Find(&roomTypes); err == nil {
+				for _, rt := range roomTypes {
+					roomTypeMap[rt.ID] = rt
+				}
+			}
+		}
+
+		for _, b := range allBookings {
+			b.Hotel = hotelMap[b.HotelID]
+			b.RoomType = roomTypeMap[b.RoomTypeID]
+		}
 	}
 
 	return requirements, nil
 }
 
 // UpdateRoomRequirement 更新房间需求
-func (s *TourGroupService) UpdateRoomRequirement(reqID int, roomTypeNeed string, roomCount int, remark string) error {
-	req := &repository.RoomRequirement{
-		RoomTypeNeed: roomTypeNeed,
-		RoomCount:    roomCount,
-		Remark:       remark,
+func (s *TourGroupService) UpdateRoomRequirement(reqID int, roomTypeNeed *string, roomCount *int, remark *string) error {
+	req := &repository.RoomRequirement{}
+	cols := make([]string, 0, 3)
+	if roomTypeNeed != nil {
+		req.RoomTypeNeed = *roomTypeNeed
+		cols = append(cols, "room_type_need")
 	}
-	_, err := database.Engine.ID(reqID).Cols("room_type_need", "room_count", "remark").Update(req)
+	if roomCount != nil {
+		req.RoomCount = *roomCount
+		cols = append(cols, "room_count")
+	}
+	if remark != nil {
+		req.Remark = *remark
+		cols = append(cols, "remark")
+	}
+	if len(cols) == 0 {
+		return nil
+	}
+
+	_, err := database.Engine.ID(reqID).Cols(cols...).Update(req)
 	return err
 }

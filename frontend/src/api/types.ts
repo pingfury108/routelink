@@ -20,6 +20,18 @@ export interface RoomType {
   description?: string
 }
 
+export interface AvailableRoomType {
+  id: number
+  name: string
+  price: number
+}
+
+export interface AvailableHotel {
+  id: number
+  name: string
+  room_types: AvailableRoomType[]
+}
+
 export interface SeasonalPrice {
   id: number
   room_type_id: number

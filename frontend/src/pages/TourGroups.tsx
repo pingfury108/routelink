@@ -48,7 +48,7 @@ export function TourGroups() {
 
   const loadRoutes = async () => {
     try {
-      const res = await routesApi.list()
+      const res = await routesApi.list({ status: 'active' })
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       setRoutes((res as any).data || [])
     } catch (err) {
@@ -58,7 +58,7 @@ export function TourGroups() {
 
   const loadCoordinators = async () => {
     try {
-      const res = await coordinatorsApi.list()
+      const res = await coordinatorsApi.list('active')
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       setCoordinators((res as any).data || [])
     } catch (err) {

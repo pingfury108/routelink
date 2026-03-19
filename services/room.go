@@ -1,6 +1,8 @@
 package services
 
 import (
+	"errors"
+	"fmt"
 	"time"
 
 	"routelink/internal/database"
@@ -10,6 +12,29 @@ import (
 // RoomService 房间调度服务
 type RoomService struct {
 	hotelService *HotelService
+}
+
+type AvailableRoomType struct {
+	ID    int    `json:"id"`
+	Name  string `json:"name"`
+	Price int    `json:"price"`
+}
+
+type AvailableHotel struct {
+	ID        int                 `json:"id"`
+	Name      string              `json:"name"`
+	RoomTypes []AvailableRoomType `json:"room_types"`
+}
+
+type BookingPatch struct {
+	HotelID        *int
+	RoomTypeID     *int
+	RoomCount      *int
+	ConfirmationNo *string
+	ContactPerson  *string
+	ContactPhone   *string
+	Remark         *string
+	Status         *string
 }
 
 func NewRoomService() *RoomService {
@@ -124,11 +149,51 @@ func (s *RoomService) GetCalendarView(monthStr, city string) (map[string][]*repo
 }
 
 // GetAvailableHotels 获取某天某城市可用酒店
-func (s *RoomService) GetAvailableHotels(city string, date time.Time) ([]*repository.Hotel, error) {
+func (s *RoomService) GetAvailableHotels(city string, date time.Time) ([]*AvailableHotel, error) {
 	// 获取该城市所有酒店
 	var hotels []*repository.Hotel
 	err := database.Engine.Where("city = ? AND status = ?", city, "active").Find(&hotels)
-	return hotels, err
+	if err != nil {
+		return nil, err
+	}
+	if len(hotels) == 0 {
+		return []*AvailableHotel{}, nil
+	}
+
+	hotelIDs := make([]int, 0, len(hotels))
+	for _, h := range hotels {
+		hotelIDs = append(hotelIDs, h.ID)
+	}
+
+	var roomTypes []*repository.RoomType
+	if err := database.Engine.In("hotel_id", hotelIDs).Find(&roomTypes); err != nil {
+		return nil, err
+	}
+
+	month := int(date.Month())
+	roomTypeMap := make(map[int][]AvailableRoomType)
+	for _, rt := range roomTypes {
+		price, priceErr := s.hotelService.GetRoomTypePrice(rt.ID, month)
+		if priceErr != nil {
+			price = rt.BasePrice
+		}
+		roomTypeMap[rt.HotelID] = append(roomTypeMap[rt.HotelID], AvailableRoomType{
+			ID:    rt.ID,
+			Name:  rt.Name,
+			Price: price,
+		})
+	}
+
+	result := make([]*AvailableHotel, 0, len(hotels))
+	for _, h := range hotels {
+		result = append(result, &AvailableHotel{
+			ID:        h.ID,
+			Name:      h.Name,
+			RoomTypes: roomTypeMap[h.ID],
+		})
+	}
+
+	return result, nil
 }
 
 // CreateBooking 创建房间预订
@@ -182,8 +247,106 @@ func (s *RoomService) GetBooking(id int) (*repository.RoomBooking, error) {
 }
 
 // UpdateBooking 更新预订
-func (s *RoomService) UpdateBooking(booking *repository.RoomBooking) error {
-	_, err := database.Engine.ID(booking.ID).Update(booking)
+func (s *RoomService) UpdateBooking(id int, patch BookingPatch) error {
+	current := &repository.RoomBooking{}
+	has, err := database.Engine.ID(id).Get(current)
+	if err != nil {
+		return err
+	}
+	if !has {
+		return errors.New("booking not found")
+	}
+	if current.Status == "cancelled" || current.Status == "completed" {
+		return errors.New("booking cannot be updated in current status")
+	}
+
+	nextHotelID := current.HotelID
+	if patch.HotelID != nil {
+		nextHotelID = *patch.HotelID
+	}
+	nextRoomTypeID := current.RoomTypeID
+	if patch.RoomTypeID != nil {
+		nextRoomTypeID = *patch.RoomTypeID
+	}
+	nextRoomCount := current.RoomCount
+	if patch.RoomCount != nil {
+		nextRoomCount = *patch.RoomCount
+	}
+
+	// 校验房型与酒店归属关系
+	rt := &repository.RoomType{}
+	rtHas, rtErr := database.Engine.ID(nextRoomTypeID).Get(rt)
+	if rtErr != nil {
+		return rtErr
+	}
+	if !rtHas {
+		return errors.New("room type not found")
+	}
+	if rt.HotelID != nextHotelID {
+		return fmt.Errorf("room type %d does not belong to hotel %d", nextRoomTypeID, nextHotelID)
+	}
+
+	update := &repository.RoomBooking{}
+	cols := make([]string, 0, 8)
+	if patch.HotelID != nil {
+		update.HotelID = *patch.HotelID
+		cols = append(cols, "hotel_id")
+	}
+	if patch.RoomTypeID != nil {
+		update.RoomTypeID = *patch.RoomTypeID
+		cols = append(cols, "room_type_id")
+	}
+	if patch.RoomCount != nil {
+		update.RoomCount = *patch.RoomCount
+		cols = append(cols, "room_count")
+	}
+	if patch.ConfirmationNo != nil {
+		update.ConfirmationNo = *patch.ConfirmationNo
+		cols = append(cols, "confirmation_no")
+	}
+	if patch.ContactPerson != nil {
+		update.ContactPerson = *patch.ContactPerson
+		cols = append(cols, "contact_person")
+	}
+	if patch.ContactPhone != nil {
+		update.ContactPhone = *patch.ContactPhone
+		cols = append(cols, "contact_phone")
+	}
+	if patch.Remark != nil {
+		update.Remark = *patch.Remark
+		cols = append(cols, "remark")
+	}
+	if patch.Status != nil {
+		switch *patch.Status {
+		case "confirmed", "cancelled", "completed":
+			update.Status = *patch.Status
+			cols = append(cols, "status")
+		default:
+			return errors.New("invalid booking status")
+		}
+	}
+
+	// 房型/数量变化时，自动重算价格与总价
+	if patch.RoomTypeID != nil || patch.RoomCount != nil {
+		month := int(current.CheckInDate.Month())
+		price, priceErr := s.hotelService.GetRoomTypePrice(nextRoomTypeID, month)
+		if priceErr != nil {
+			return priceErr
+		}
+		nights := int(current.CheckOutDate.Time.Sub(current.CheckInDate.Time).Hours() / 24)
+		if nights < 1 {
+			nights = 1
+		}
+		update.PricePerNight = price
+		update.TotalPrice = price * nextRoomCount * nights
+		cols = append(cols, "price_per_night", "total_price")
+	}
+
+	if len(cols) == 0 {
+		return nil
+	}
+
+	_, err = database.Engine.ID(id).Cols(cols...).Update(update)
 	return err
 }
 

@@ -85,6 +85,25 @@ func (h *TourGroupHandler) UpdateTourGroup(c *gin.Context) {
 	c.JSON(http.StatusOK, group)
 }
 
+// UpdateTourGroupStatus 更新旅行团状态
+func (h *TourGroupHandler) UpdateTourGroupStatus(c *gin.Context) {
+	id, _ := strconv.Atoi(c.Param("id"))
+	var req struct {
+		Status string `json:"status" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	if err := h.service.UpdateTourGroupStatus(id, req.Status); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "status updated"})
+}
+
 // DeleteTourGroup 删除旅行团
 func (h *TourGroupHandler) DeleteTourGroup(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("id"))
@@ -110,9 +129,9 @@ func (h *TourGroupHandler) GetRoomRequirements(c *gin.Context) {
 func (h *TourGroupHandler) UpdateRoomRequirement(c *gin.Context) {
 	reqID, _ := strconv.Atoi(c.Param("reqId"))
 	var req struct {
-		RoomTypeNeed string `json:"room_type_need"`
-		RoomCount    int    `json:"room_count"`
-		Remark       string `json:"remark"`
+		RoomTypeNeed *string `json:"room_type_need"`
+		RoomCount    *int    `json:"room_count"`
+		Remark       *string `json:"remark"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})

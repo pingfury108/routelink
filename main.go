@@ -200,6 +200,7 @@ func runServer(c *cli.Context) error {
 			groups.POST("", tourGroupHandler.CreateTourGroup)
 			groups.GET("/:id", tourGroupHandler.GetTourGroup)
 			groups.PUT("/:id", tourGroupHandler.UpdateTourGroup)
+			groups.PUT("/:id/status", tourGroupHandler.UpdateTourGroupStatus)
 			groups.DELETE("/:id", tourGroupHandler.DeleteTourGroup)
 			groups.GET("/:id/room-requirements", tourGroupHandler.GetRoomRequirements)
 			groups.PUT("/room-requirements/:reqId", tourGroupHandler.UpdateRoomRequirement)

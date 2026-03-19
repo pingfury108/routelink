@@ -14,8 +14,8 @@ export function Home() {
       <div className="hero bg-base-200 rounded-box">
         <div className="hero-content text-center py-12">
           <div className="max-w-md">
-            <h1 className="text-5xl font-bold">RouteLink</h1>
-            <p className="py-6 text-lg">
+            <h1 className="text-3xl md:text-5xl font-bold">RouteLink</h1>
+            <p className="py-4 md:py-6 text-base md:text-lg">
               行程链管理系统 - 将酒店、单价、路线紧密连接
             </p>
           </div>

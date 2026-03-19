@@ -87,10 +87,10 @@ export function Coordinators() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
         <h1 className="text-2xl font-bold">计调人员</h1>
         <button
-          className="btn btn-primary"
+          className="btn btn-primary w-full sm:w-auto"
           onClick={() => {
             setEditing(null)
             setFormData({ name: '', phone: '', status: 'active' })
@@ -120,12 +120,12 @@ export function Coordinators() {
                   <td className="font-medium">{c.name}</td>
                   <td>{c.phone || '-'}</td>
                   <td>
-                    <span className={`badge ${getStatusBadgeClass(c.status)}`}>
+                    <span className={`badge whitespace-nowrap ${getStatusBadgeClass(c.status)}`}>
                       {getStatusText(c.status)}
                     </span>
                   </td>
                   <td>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <button className="btn btn-xs btn-ghost" onClick={() => handleEdit(c)}>
                         编辑
                       </button>
@@ -143,7 +143,7 @@ export function Coordinators() {
 
       {showModal && (
         <div className="modal modal-open">
-          <div className="modal-box">
+          <div className="modal-box w-11/12 max-w-md">
             <h3 className="font-bold text-lg">{editing ? '编辑计调' : '添加计调'}</h3>
             <form onSubmit={handleSubmit} className="space-y-4 mt-4">
               <div className="form-control">

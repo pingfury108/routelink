@@ -31,22 +31,18 @@ export function Login() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-base-200">
-      <div className="card w-96 bg-base-100 shadow-xl">
+      <div className="card w-full max-w-sm mx-3 bg-base-100 shadow-xl">
         <div className="card-body">
-          <h2 className="card-title text-2xl font-bold text-center">RouteLink</h2>
-          <p className="text-center text-base-content/70">房间调度管理系统</p>
+          <h2 className="card-title w-full justify-center text-2xl font-bold text-center">RouteLink</h2>
 
           <form onSubmit={handleSubmit} className="mt-4">
             <div className="form-control">
-              <label className="label">
-                <span className="label-text">管理密钥</span>
-              </label>
               <input
                 type="password"
                 className="input input-bordered"
                 value={key}
                 onChange={(e) => setKey(e.target.value)}
-                placeholder="请输入管理密钥"
+                placeholder="输入密码"
                 required
               />
             </div>

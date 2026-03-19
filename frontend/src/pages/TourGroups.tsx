@@ -117,7 +117,7 @@ export function TourGroups() {
       completed: '已完成',
       cancelled: '已取消',
     }
-    return <span className={`badge ${map[status] || 'badge-ghost'}`}>{label[status] || status}</span>
+    return <span className={`badge whitespace-nowrap ${map[status] || 'badge-ghost'}`}>{label[status] || status}</span>
   }
 
   // 获取选中的路线信息
@@ -125,10 +125,10 @@ export function TourGroups() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
         <h1 className="text-2xl font-bold">旅行团</h1>
         <button
-          className="btn btn-primary"
+          className="btn btn-primary w-full sm:w-auto"
           onClick={() => {
             setFormData({
               group_code: '',
@@ -175,7 +175,7 @@ export function TourGroups() {
                   <td>{g.people_count}</td>
                   <td>{getStatusBadge(g.status)}</td>
                   <td>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Link to={`/tour-groups/${g.id}`} className="btn btn-xs btn-ghost">
                         详情
                       </Link>
@@ -193,10 +193,10 @@ export function TourGroups() {
 
       {showModal && (
         <div className="modal modal-open">
-          <div className="modal-box max-w-2xl">
+          <div className="modal-box w-11/12 max-w-2xl">
             <h3 className="font-bold text-lg">添加旅行团</h3>
             <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">团号 *</span></label>
                   <input
@@ -219,7 +219,7 @@ export function TourGroups() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">路线 *</span></label>
                   <select
@@ -264,7 +264,7 @@ export function TourGroups() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">司机</span></label>
                   <input
@@ -285,7 +285,7 @@ export function TourGroups() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">导游</span></label>
                   <input

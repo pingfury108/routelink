@@ -180,10 +180,10 @@ export function Hotels() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
         <h1 className="text-2xl font-bold">酒店管理</h1>
         <button
-          className="btn btn-primary"
+          className="btn btn-primary w-full sm:w-auto"
           onClick={() => {
             setEditingHotel(null)
             setFormData({ ...defaultFormData })
@@ -219,12 +219,12 @@ export function Hotels() {
                   <td>{hotel.contact_name || '-'}</td>
                   <td>{hotel.contact_phone || '-'}</td>
                   <td>
-                    <span className={`badge ${hotel.status === 'active' ? 'badge-success' : 'badge-ghost'}`}>
+                    <span className={`badge whitespace-nowrap ${hotel.status === 'active' ? 'badge-success' : 'badge-ghost'}`}>
                       {hotel.status === 'active' ? '正常' : '停用'}
                     </span>
                   </td>
                   <td>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <button className="btn btn-xs btn-ghost" onClick={() => openDetail(hotel)}>
                         详情
                       </button>
@@ -246,10 +246,10 @@ export function Hotels() {
       {/* 添加/编辑模态框 */}
       {showModal && (
         <div className="modal modal-open">
-          <div className="modal-box">
+          <div className="modal-box w-11/12 max-w-2xl">
             <h3 className="font-bold text-lg">{editingHotel ? '编辑酒店' : '添加酒店'}</h3>
             <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">酒店名称 *</span></label>
                   <input
@@ -280,7 +280,7 @@ export function Hotels() {
                   onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">联系人</span></label>
                   <input
@@ -326,7 +326,7 @@ export function Hotels() {
       {/* 详情模态框 */}
       {showDetail && (
         <div className="modal modal-open">
-          <div className="modal-box max-w-3xl">
+          <div className="modal-box w-11/12 max-w-3xl">
             <h3 className="font-bold text-lg">{showDetail.name}</h3>
             <p className="text-sm text-base-content/70">{showDetail.city} · {showDetail.address}</p>
 
@@ -354,7 +354,7 @@ export function Hotels() {
                         <td>¥{(rt.base_price / 100).toFixed(2)}</td>
                         <td>{rt.capacity}人</td>
                         <td>
-                          <div className="flex gap-1">
+                          <div className="flex flex-wrap gap-1">
                             <button className="btn btn-xs btn-ghost" onClick={() => selectRoomType(rt.id)}>
                               价格
                             </button>
@@ -376,7 +376,7 @@ export function Hotels() {
               {showRtForm ? (
                 <div className="bg-base-200 p-4 rounded-lg space-y-3">
                   <h4 className="font-medium">{editingRoomType ? '编辑房型' : '添加房型'}</h4>
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div className="form-control">
                       <label className="label"><span className="label-text">房型名称 *</span></label>
                       <input
@@ -426,7 +426,7 @@ export function Hotels() {
                   <h4 className="font-medium mb-2">
                     季节价格 - {roomTypes.find(r => r.id === selectedRoomTypeId)?.name}
                   </h4>
-                  <div className="flex gap-2 mb-4">
+                  <div className="flex flex-col sm:flex-row gap-2 mb-4">
                     <select
                       className="select select-sm select-bordered"
                       value={priceForm.month}
@@ -449,7 +449,7 @@ export function Hotels() {
                   </div>
 
                   {/* 已设置的价格 */}
-                  <div className="grid grid-cols-6 gap-2">
+                  <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
                     {seasonalPrices.map((sp) => (
                       <div key={sp.month} className="badge badge-outline">
                         {sp.month}月: ¥{(sp.price / 100).toFixed(0)}

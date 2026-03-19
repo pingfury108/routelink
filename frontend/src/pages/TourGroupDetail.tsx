@@ -388,7 +388,7 @@ export function TourGroupDetail() {
       partial: '部分预订',
       booked: '已预订',
     }
-    return <span className={`badge ${map[status] || 'badge-ghost'}`}>{label[status] || status}</span>
+    return <span className={`badge whitespace-nowrap ${map[status] || 'badge-ghost'}`}>{label[status] || status}</span>
   }
 
   const getGroupStatusBadge = (status: string) => {
@@ -406,7 +406,7 @@ export function TourGroupDetail() {
       completed: '已完成',
       cancelled: '已取消',
     }
-    return <span className={`badge ${map[status] || 'badge-ghost'}`}>{label[status] || status}</span>
+    return <span className={`badge whitespace-nowrap ${map[status] || 'badge-ghost'}`}>{label[status] || status}</span>
   }
 
   const getGroupStatusLabel = (status: TourGroup['status']) => {
@@ -543,22 +543,22 @@ export function TourGroupDetail() {
       {/* 团信息 */}
       <div className="card bg-base-200">
         <div className="card-body">
-          <div className="flex justify-between items-start">
+          <div className="flex flex-col gap-3 md:flex-row md:justify-between md:items-start">
             <div>
               <h1 className="text-2xl font-bold">{group.group_code}</h1>
               <p className="text-base-content/70">{group.route?.name}</p>
             </div>
-            <div className="space-y-2 text-right">
+            <div className="space-y-2 md:text-right">
               {getGroupStatusBadge(group.status)}
-              <div className="flex gap-2 justify-end">
+              <div className="flex flex-wrap gap-2 md:justify-end">
                 <button
-                  className="btn btn-sm btn-outline"
+                  className="btn btn-sm btn-outline w-full sm:w-auto"
                   onClick={openEditGroupModal}
                 >
                   编辑团队信息
                 </button>
                 <select
-                  className="select select-bordered select-sm min-w-36"
+                  className="select select-bordered select-sm w-full sm:w-auto sm:min-w-36"
                   value={group.status}
                   onChange={(e) => handleUpdateGroupStatus(e.target.value as TourGroup['status'])}
                 >
@@ -572,7 +572,7 @@ export function TourGroupDetail() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mt-4">
             <div>
               <p className="text-sm text-base-content/70">计调</p>
               <p className="font-medium">{group.coordinator?.name || '-'}</p>
@@ -742,7 +742,7 @@ export function TourGroupDetail() {
 
           <div className="divider">酒店通知模板</div>
           <div className="flex gap-2 flex-wrap items-end">
-            <div className="form-control min-w-60">
+            <div className="form-control w-full sm:w-auto sm:min-w-60">
               <label className="label"><span className="label-text">选择酒店</span></label>
               <select
                 className="select select-bordered select-sm"
@@ -794,7 +794,7 @@ export function TourGroupDetail() {
       {/* 预订模态框 */}
       {showBookingModal && selectedReq && (
         <div className="modal modal-open">
-          <div className="modal-box max-w-2xl">
+          <div className="modal-box w-11/12 max-w-2xl">
             <h3 className="font-bold text-lg">
               预订房间 - {selectedReq.waypoint?.city || '-'} · {selectedReq.stay_date}
             </h3>
@@ -847,7 +847,7 @@ export function TourGroupDetail() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">房间数</span></label>
                   <input
@@ -880,7 +880,7 @@ export function TourGroupDetail() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">联系人</span></label>
                   <input
@@ -923,7 +923,7 @@ export function TourGroupDetail() {
       {/* 编辑预订模态框 */}
       {showEditBookingModal && editingReq && editingBooking && (
         <div className="modal modal-open">
-          <div className="modal-box max-w-2xl">
+          <div className="modal-box w-11/12 max-w-2xl">
             <h3 className="font-bold text-lg">
               编辑预订 - {editingReq.waypoint?.city || '-'} · {editingReq.stay_date}
             </h3>
@@ -976,7 +976,7 @@ export function TourGroupDetail() {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">房间数</span></label>
                   <input
@@ -1009,7 +1009,7 @@ export function TourGroupDetail() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">联系人</span></label>
                   <input
@@ -1051,10 +1051,10 @@ export function TourGroupDetail() {
 
       {showEditGroupModal && (
         <div className="modal modal-open">
-          <div className="modal-box max-w-2xl">
+          <div className="modal-box w-11/12 max-w-2xl">
             <h3 className="font-bold text-lg">编辑团队信息</h3>
             <form onSubmit={handleUpdateGroupInfo} className="space-y-4 mt-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">团号 *</span></label>
                   <input
@@ -1080,7 +1080,7 @@ export function TourGroupDetail() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">司机</span></label>
                   <input
@@ -1101,7 +1101,7 @@ export function TourGroupDetail() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">导游</span></label>
                   <input

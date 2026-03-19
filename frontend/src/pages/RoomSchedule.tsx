@@ -135,22 +135,22 @@ export function RoomSchedule() {
       <div className="flex flex-wrap justify-between items-center gap-4">
         <h1 className="text-2xl font-bold">房间调度日历</h1>
 
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
           <input
             type="month"
-            className="input input-bordered"
+            className="input input-bordered w-full sm:w-auto"
             value={month}
             onChange={(e) => setMonth(e.target.value)}
           />
           <input
             type="text"
-            className="input input-bordered"
+            className="input input-bordered w-full sm:w-auto"
             placeholder="筛选城市"
             value={city}
             onChange={(e) => setCity(e.target.value)}
           />
           <button
-            className="btn"
+            className="btn w-full sm:w-auto"
             onClick={() => {
               setMonth(getCurrentMonth())
               setCity('')
@@ -175,6 +175,7 @@ export function RoomSchedule() {
               headerToolbar={false}
               fixedWeekCount={false}
               height="auto"
+              dayCellContent={(arg) => arg.dayNumberText.replace(/日$/, '')}
               dayMaxEventRows={3}
               events={calendarEvents}
               dateClick={onDateClick}
@@ -184,7 +185,7 @@ export function RoomSchedule() {
         </div>
       )}
 
-      <div className="flex gap-4 text-sm">
+      <div className="flex flex-wrap gap-4 text-sm">
         <div className="flex items-center gap-2">
           <div className="w-4 h-4 rounded" style={{ backgroundColor: '#16a34a' }}></div>
           <span>无待订房间</span>
@@ -201,8 +202,8 @@ export function RoomSchedule() {
 
       {showDetailModal && (
         <div className="modal modal-open">
-          <div className="modal-box max-w-5xl">
-            <div className="flex justify-between items-center">
+          <div className="modal-box w-11/12 max-w-5xl">
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:items-center">
               <h3 className="font-bold text-lg">{detailDate} 调度明细</h3>
               <button className="btn btn-sm" onClick={() => setShowDetailModal(false)}>关闭</button>
             </div>
@@ -226,12 +227,12 @@ export function RoomSchedule() {
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className={`badge ${statusBadgeMap[group.status] || 'badge-ghost'}`}>
+                          <span className={`badge whitespace-nowrap ${statusBadgeMap[group.status] || 'badge-ghost'}`}>
                             {statusLabelMap[group.status] || group.status}
                           </span>
-                          <span className="badge badge-outline">总需 {group.total_rooms}</span>
-                          <span className="badge badge-success badge-outline">已订 {group.booked_rooms}</span>
-                          <span className={`badge badge-outline ${group.pending_rooms > 0 ? 'badge-warning' : ''}`}>
+                          <span className="badge badge-outline whitespace-nowrap">总需 {group.total_rooms}</span>
+                          <span className="badge badge-success badge-outline whitespace-nowrap">已订 {group.booked_rooms}</span>
+                          <span className={`badge badge-outline whitespace-nowrap ${group.pending_rooms > 0 ? 'badge-warning' : ''}`}>
                             待订 {group.pending_rooms}
                           </span>
                           <Link to={`/tour-groups/${group.id}`} className="btn btn-xs btn-primary btn-outline">

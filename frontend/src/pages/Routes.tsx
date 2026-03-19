@@ -172,10 +172,10 @@ export function RoutesPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
         <h1 className="text-2xl font-bold">旅游路线</h1>
         <button
-          className="btn btn-primary"
+          className="btn btn-primary w-full sm:w-auto"
           onClick={handleCreate}
         >
           添加路线
@@ -214,12 +214,12 @@ export function RoutesPage() {
                     </div>
                   </td>
                   <td>
-                    <span className={`badge ${getStatusBadgeClass(route.status)}`}>
+                    <span className={`badge whitespace-nowrap ${getStatusBadgeClass(route.status)}`}>
                       {getStatusText(route.status)}
                     </span>
                   </td>
                   <td>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <button
                         className="btn btn-xs btn-ghost"
                         onClick={() => openDetailModal(route)}
@@ -250,7 +250,7 @@ export function RoutesPage() {
       {/* 创建/编辑模态框 */}
       {showModal && (
         <div className="modal modal-open">
-          <div className="modal-box max-w-2xl">
+          <div className="modal-box w-11/12 max-w-2xl">
             <h3 className="font-bold text-lg">{editingRoute ? '编辑路线' : '添加路线'}</h3>
             <form onSubmit={handleSubmit} className="space-y-4 mt-4">
               <div className="form-control">
@@ -362,15 +362,15 @@ export function RoutesPage() {
       {/* 详情模态框 */}
       {showDetail && (
         <div className="modal modal-open">
-          <div className="modal-box max-w-2xl">
+          <div className="modal-box w-11/12 max-w-2xl">
             <h3 className="font-bold text-lg">{showDetail.name}</h3>
             <p className="text-sm text-base-content/70 mt-2">{showDetail.description || '-'}</p>
             <div className="mt-3 flex gap-2 flex-wrap">
-              <span className={`badge ${getStatusBadgeClass(showDetail.status)}`}>
+              <span className={`badge whitespace-nowrap ${getStatusBadgeClass(showDetail.status)}`}>
                 {getStatusText(showDetail.status)}
               </span>
-              <span className="badge badge-ghost">总天数 {showDetail.total_days} 天</span>
-              <span className="badge badge-ghost">途径点 {showDetail.waypoints?.length || 0} 个</span>
+              <span className="badge badge-ghost whitespace-nowrap">总天数 {showDetail.total_days} 天</span>
+              <span className="badge badge-ghost whitespace-nowrap">途径点 {showDetail.waypoints?.length || 0} 个</span>
             </div>
             <div className="divider">行程</div>
             <div className="overflow-x-auto">

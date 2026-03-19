@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { tourGroupsApi, roomsApi, type TourGroup, type RoomRequirement } from '../api'
+import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 
 export function TourGroupDetail() {
   const { id } = useParams<{ id: string }>()
@@ -25,12 +26,11 @@ export function TourGroupDetail() {
     remark: '',
   })
 
-  useEffect(() => {
+  useStrictSafeEffect(() => {
     if (groupId) {
       loadGroup()
       loadRequirements()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId])
 
   const loadGroup = async () => {
@@ -80,7 +80,7 @@ export function TourGroupDetail() {
 
     // 加载可用酒店
     try {
-      const res = await roomsApi.getAvailableHotels(req.stay_date, req.city)
+      const res = await roomsApi.getAvailableHotels(req.stay_date, req.waypoint?.city || '')
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       setAvailableHotels((res as any).data || [])
     } catch (err) {
@@ -102,7 +102,7 @@ export function TourGroupDetail() {
         room_count: bookingForm.room_count,
         price_per_night: bookingForm.price_per_night,
         check_in_date: selectedReq.stay_date,
-        check_out_date: new Date(new Date(selectedReq.stay_date).getTime() + selectedReq.nights * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        check_out_date: new Date(new Date(selectedReq.stay_date).getTime() + (selectedReq.waypoint?.nights || 1) * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         confirmation_no: bookingForm.confirmation_no,
         contact_person: bookingForm.contact_person,
         contact_phone: bookingForm.contact_phone,
@@ -192,9 +192,9 @@ export function TourGroupDetail() {
                 <tbody>
                   {requirements.map((req) => (
                     <tr key={req.id}>
-                      <td className="font-medium">{req.city}</td>
+                      <td className="font-medium">{req.waypoint?.city || '-'}</td>
                       <td>{req.stay_date}</td>
-                      <td>{req.nights}晚</td>
+                      <td>{req.waypoint?.nights || 1}晚</td>
                       <td>
                         <input
                           type="text"
@@ -265,7 +265,7 @@ export function TourGroupDetail() {
                   {requirements.flatMap(req =>
                     (req.bookings || []).map((booking, idx) => (
                       <tr key={`${req.id}-${idx}`}>
-                        <td>{req.city}</td>
+                        <td>{req.waypoint?.city || '-'}</td>
                         <td>{booking.hotel?.name || '-'}</td>
                         <td>{booking.room_type?.name || '-'}</td>
                         <td>{booking.room_count}间</td>
@@ -287,7 +287,7 @@ export function TourGroupDetail() {
         <div className="modal modal-open">
           <div className="modal-box max-w-2xl">
             <h3 className="font-bold text-lg">
-              预订房间 - {selectedReq.city} · {selectedReq.stay_date}
+              预订房间 - {selectedReq.waypoint?.city || '-'} · {selectedReq.stay_date}
             </h3>
             <form onSubmit={handleCreateBooking} className="space-y-4 mt-4">
               <div className="form-control">

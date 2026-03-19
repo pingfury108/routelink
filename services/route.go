@@ -3,6 +3,7 @@ package services
 import (
 	"routelink/internal/database"
 	"routelink/internal/repository"
+	"xorm.io/xorm"
 )
 
 // RouteService 路线服务
@@ -21,21 +22,62 @@ func (s *RouteService) ListRoutes(status string, page, pageSize int) ([]*reposit
 		pageSize = 20
 	}
 
-	session := database.Engine.NewSession()
-	defer session.Close()
-
-	if status != "" {
-		session = session.Where("status = ?", status)
+	buildQuery := func() *xorm.Session {
+		s := database.Engine.NewSession()
+		if status != "" {
+			s = s.Where("status = ?", status)
+		}
+		return s
 	}
 
-	total, err := session.Count(&repository.Route{})
+	countSession := buildQuery()
+	defer countSession.Close()
+	total, err := countSession.Count(&repository.Route{})
 	if err != nil {
 		return nil, 0, err
 	}
 
+	findSession := buildQuery()
+	defer findSession.Close()
 	var routes []*repository.Route
-	err = session.Limit(pageSize, (page-1)*pageSize).Find(&routes)
-	return routes, total, err
+	err = findSession.Limit(pageSize, (page-1)*pageSize).Find(&routes)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	// 批量查询途径点
+	if len(routes) > 0 {
+		routeIDs := make([]int, 0, len(routes))
+		for _, r := range routes {
+			routeIDs = append(routeIDs, r.ID)
+		}
+
+		session := database.Engine.NewSession()
+		defer session.Close()
+
+		var waypoints []*repository.Waypoint
+		err = session.In("route_id", routeIDs).Asc("sort_order").Find(&waypoints)
+		if err != nil {
+			return routes, total, nil // waypoints 查询失败不影响主数据返回
+		}
+
+		// 按 route_id 分组 waypoints
+		wpMap := make(map[int][]*repository.Waypoint)
+		for _, wp := range waypoints {
+			wpMap[wp.RouteID] = append(wpMap[wp.RouteID], wp)
+		}
+
+		// 关联到各 route
+		for _, r := range routes {
+			r.Waypoints = wpMap[r.ID]
+			// 如果是 nil，初始化为空数组避免 JSON omit
+			if r.Waypoints == nil {
+				r.Waypoints = []*repository.Waypoint{}
+			}
+		}
+	}
+
+	return routes, total, nil
 }
 
 // GetRoute 获取单个路线
@@ -112,7 +154,7 @@ func (s *RouteService) CreateRoute(route *repository.Route, waypoints []reposito
 
 // UpdateRoute 更新路线
 func (s *RouteService) UpdateRoute(route *repository.Route) error {
-	_, err := database.Engine.ID(route.ID).Update(route)
+	_, err := database.Engine.ID(route.ID).Cols("name", "description", "status").Update(route)
 	return err
 }
 

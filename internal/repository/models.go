@@ -57,13 +57,14 @@ func (SeasonalPrice) TableName() string {
 
 // Route 旅游路线
 type Route struct {
-	ID          int       `xorm:"'id' pk autoincr" json:"id"`
-	Name        string    `xorm:"'name' notnull" json:"name" binding:"required"` // 路线名称
-	Description string    `xorm:"'description'" json:"description"`
-	TotalDays   int       `xorm:"'total_days' default 0" json:"total_days"` // 总天数（自动计算）
-	Status      string    `xorm:"'status' default 'active'" json:"status"`
-	CreatedAt   time.Time `xorm:"'created_at' created" json:"created_at"`
-	UpdatedAt   time.Time `xorm:"'updated_at' updated" json:"updated_at"`
+	ID          int         `xorm:"'id' pk autoincr" json:"id"`
+	Name        string      `xorm:"'name' notnull" json:"name" binding:"required"` // 路线名称
+	Description string      `xorm:"'description'" json:"description"`
+	TotalDays   int         `xorm:"'total_days' default 0" json:"total_days"` // 总天数（自动计算）
+	Status      string      `xorm:"'status' default 'active'" json:"status"`
+	CreatedAt   time.Time   `xorm:"'created_at' created" json:"created_at"`
+	UpdatedAt   time.Time   `xorm:"'updated_at' updated" json:"updated_at"`
+	Waypoints   []*Waypoint `xorm:"-" json:"waypoints,omitempty"` // 关联途径点（不存数据库）
 }
 
 func (Route) TableName() string {
@@ -133,9 +134,7 @@ type RoomRequirement struct {
 	ID           int       `xorm:"'id' pk autoincr" json:"id"`
 	TourGroupID  int       `xorm:"'tour_group_id' notnull index" json:"tour_group_id"`
 	WaypointID   int       `xorm:"'waypoint_id' notnull index" json:"waypoint_id"` // 关联途径点
-	City         string    `xorm:"'city' notnull index" json:"city"`               // 城市（冗余，方便查询）
 	StayDate     Date      `xorm:"'stay_date' notnull index" json:"stay_date"`     // 入住日期
-	Nights       int       `xorm:"'nights' default 1" json:"nights"`               // 住几晚
 	RoomTypeNeed string    `xorm:"'room_type_need'" json:"room_type_need"`         // 所需房型（如：标准间）
 	RoomCount    int       `xorm:"'room_count' default 0" json:"room_count"`       // 需要房间数
 	Status       string    `xorm:"'status' default 'pending'" json:"status"`       // pending, partial, booked
@@ -144,8 +143,9 @@ type RoomRequirement struct {
 	UpdatedAt    time.Time `xorm:"'updated_at' updated" json:"updated_at"`
 
 	// 关联（不存数据库）
-	TourGroup *TourGroup `xorm:"-" json:"tour_group,omitempty"`
-	Waypoint  *Waypoint  `xorm:"-" json:"waypoint,omitempty"`
+	TourGroup *TourGroup     `xorm:"-" json:"tour_group,omitempty"`
+	Waypoint  *Waypoint      `xorm:"-" json:"waypoint,omitempty"` // 关联途径点，获取 city/nights
+	Bookings  []*RoomBooking `xorm:"-" json:"bookings,omitempty"` // 关联预订记录
 }
 
 func (RoomRequirement) TableName() string {

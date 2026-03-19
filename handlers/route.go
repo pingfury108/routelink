@@ -20,7 +20,7 @@ func NewRouteHandler(service *services.RouteService) *RouteHandler {
 
 // ListRoutes 获取路线列表
 func (h *RouteHandler) ListRoutes(c *gin.Context) {
-	status := c.DefaultQuery("status", "active")
+	status := c.Query("status") // 不传则查询所有状态
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
 

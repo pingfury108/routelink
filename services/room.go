@@ -19,33 +19,53 @@ func NewRoomService() *RoomService {
 }
 
 // GetDailyNeeds 获取某天的房间需求
-func (s *RoomService) GetDailyNeeds(date time.Time, city string) ([]*repository.DailyHotelNeed, error) {
+func (s *RoomService) GetDailyNeeds(date time.Time, cityFilter string) ([]*repository.DailyHotelNeed, error) {
 	// 查询所有当天的房间需求
-	session := database.Engine.NewSession()
-	defer session.Close()
-
-	session = session.Where("stay_date = ?", date.Format("2006-01-02"))
-	if city != "" {
-		session = session.And("city = ?", city)
-	}
-
 	var requirements []*repository.RoomRequirement
-	err := session.Find(&requirements)
+	err := database.Engine.Where("stay_date = ?", date.Format("2006-01-02")).Find(&requirements)
 	if err != nil {
 		return nil, err
+	}
+
+	// 加载关联的 waypoints 获取城市名
+	if len(requirements) > 0 {
+		waypointIDs := make([]int, 0, len(requirements))
+		for _, req := range requirements {
+			waypointIDs = append(waypointIDs, req.WaypointID)
+		}
+		var waypoints []*repository.Waypoint
+		err = database.Engine.In("id", waypointIDs).Find(&waypoints)
+		if err == nil {
+			wpMap := make(map[int]*repository.Waypoint)
+			for _, wp := range waypoints {
+				wpMap[wp.ID] = wp
+			}
+			for _, req := range requirements {
+				req.Waypoint = wpMap[req.WaypointID]
+			}
+		}
 	}
 
 	// 按城市分组统计
 	cityMap := make(map[string]*repository.DailyHotelNeed)
 	for _, req := range requirements {
-		if _, ok := cityMap[req.City]; !ok {
-			cityMap[req.City] = &repository.DailyHotelNeed{
+		city := ""
+		if req.Waypoint != nil {
+			city = req.Waypoint.City
+		}
+		// 城市过滤
+		if cityFilter != "" && city != cityFilter {
+			continue
+		}
+
+		if _, ok := cityMap[city]; !ok {
+			cityMap[city] = &repository.DailyHotelNeed{
 				Date: date.Format("2006-01-02"),
-				City: req.City,
+				City: city,
 			}
 		}
 
-		need := cityMap[req.City]
+		need := cityMap[city]
 		need.TotalGroups++
 		need.TotalRooms += req.RoomCount
 

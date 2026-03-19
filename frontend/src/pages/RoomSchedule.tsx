@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { roomsApi, type DailyHotelNeed } from '../api'
+import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 
 export function RoomSchedule() {
   const [month, setMonth] = useState(() => {
@@ -10,9 +11,8 @@ export function RoomSchedule() {
   const [calendarData, setCalendarData] = useState<Record<string, DailyHotelNeed[]>>({})
   const [loading, setLoading] = useState(false)
 
-  useEffect(() => {
+  useStrictSafeEffect(() => {
     loadCalendar()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month, city])
 
   const loadCalendar = async () => {

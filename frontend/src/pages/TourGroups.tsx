@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { tourGroupsApi, routesApi, coordinatorsApi, type TourGroup, type Route, type Coordinator } from '../api'
+import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 
 export function TourGroups() {
   const [groups, setGroups] = useState<TourGroup[]>([])
@@ -22,7 +23,7 @@ export function TourGroups() {
     remark: '',
   })
 
-  useEffect(() => {
+  useStrictSafeEffect(() => {
     loadGroups()
     loadRoutes()
     loadCoordinators()

@@ -81,14 +81,12 @@ export interface RoomRequirement {
   id: number
   tour_group_id: number
   waypoint_id: number
-  city: string
   stay_date: string
-  nights: number
   room_type_need?: string
   room_count: number
   status: 'pending' | 'partial' | 'booked'
   remark?: string
-  waypoint?: Waypoint
+  waypoint?: Waypoint  // 关联途径点获取 city/nights
   bookings?: RoomBooking[]
 }
 

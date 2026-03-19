@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { hotelsApi, type Hotel, type RoomType, type SeasonalPrice } from '../api'
+import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 
 export function Hotels() {
   const [hotels, setHotels] = useState<Hotel[]>([])
@@ -25,7 +26,7 @@ export function Hotels() {
     price: 0,
   })
 
-  useEffect(() => {
+  useStrictSafeEffect(() => {
     loadHotels()
   }, [])
 

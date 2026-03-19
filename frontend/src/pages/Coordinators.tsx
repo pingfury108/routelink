@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { coordinatorsApi, type Coordinator } from '../api'
+import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 
 export function Coordinators() {
   const [coordinators, setCoordinators] = useState<Coordinator[]>([])
@@ -13,7 +14,7 @@ export function Coordinators() {
     status: 'active' as const,
   })
 
-  useEffect(() => {
+  useStrictSafeEffect(() => {
     loadCoordinators()
   }, [])
 

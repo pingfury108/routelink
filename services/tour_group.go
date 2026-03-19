@@ -26,27 +26,72 @@ func (s *TourGroupService) ListTourGroups(status string, routeID, coordinatorID,
 		pageSize = 20
 	}
 
-	session := database.Engine.NewSession()
-	defer session.Close()
+	buildQuery := func() *xorm.Session {
+		s := database.Engine.NewSession()
+		if status != "" {
+			s = s.Where("status = ?", status)
+		}
+		if routeID > 0 {
+			s = s.And("route_id = ?", routeID)
+		}
+		if coordinatorID > 0 {
+			s = s.And("coordinator_id = ?", coordinatorID)
+		}
+		return s
+	}
 
-	if status != "" {
-		session = session.Where("status = ?", status)
-	}
-	if routeID > 0 {
-		session = session.And("route_id = ?", routeID)
-	}
-	if coordinatorID > 0 {
-		session = session.And("coordinator_id = ?", coordinatorID)
-	}
-
-	total, err := session.Count(&repository.TourGroup{})
+	countSession := buildQuery()
+	defer countSession.Close()
+	total, err := countSession.Count(&repository.TourGroup{})
 	if err != nil {
 		return nil, 0, err
 	}
 
+	findSession := buildQuery()
+	defer findSession.Close()
 	var groups []*repository.TourGroup
-	err = session.Desc("start_date").Limit(pageSize, (page-1)*pageSize).Find(&groups)
-	return groups, total, err
+	err = findSession.Desc("start_date").Limit(pageSize, (page-1)*pageSize).Find(&groups)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	// 批量加载关联的路线和计调
+	if len(groups) > 0 {
+		routeIDs := make([]int, 0, len(groups))
+		coordinatorIDs := make([]int, 0, len(groups))
+		for _, g := range groups {
+			routeIDs = append(routeIDs, g.RouteID)
+			coordinatorIDs = append(coordinatorIDs, g.CoordinatorID)
+		}
+
+		// 加载路线
+		var routes []*repository.Route
+		err = database.Engine.In("id", routeIDs).Find(&routes)
+		if err == nil {
+			routeMap := make(map[int]*repository.Route)
+			for _, r := range routes {
+				routeMap[r.ID] = r
+			}
+			for _, g := range groups {
+				g.Route = routeMap[g.RouteID]
+			}
+		}
+
+		// 加载计调
+		var coordinators []*repository.Coordinator
+		err = database.Engine.In("id", coordinatorIDs).Find(&coordinators)
+		if err == nil {
+			coordinatorMap := make(map[int]*repository.Coordinator)
+			for _, c := range coordinators {
+				coordinatorMap[c.ID] = c
+			}
+			for _, g := range groups {
+				g.Coordinator = coordinatorMap[g.CoordinatorID]
+			}
+		}
+	}
+
+	return groups, total, nil
 }
 
 // GetTourGroup 获取单个旅行团
@@ -134,7 +179,7 @@ func (s *TourGroupService) generateRoomRequirements(session *xorm.Session, group
 		return err
 	}
 
-	// 为每个途径点生成房间需求
+	// 为每个途径点生成房间需求（只存关联ID，不复制数据）
 	for _, wp := range waypoints {
 		// 计算入住日期
 		checkInDate := repository.Date{Time: group.StartDate.AddDate(0, 0, wp.DayNum-1)}
@@ -142,9 +187,7 @@ func (s *TourGroupService) generateRoomRequirements(session *xorm.Session, group
 		req := &repository.RoomRequirement{
 			TourGroupID: group.ID,
 			WaypointID:  wp.ID,
-			City:        wp.City,
 			StayDate:    checkInDate,
-			Nights:      wp.Nights,
 			RoomCount:   0, // 默认0，需要计调填写
 			Status:      "pending",
 		}
@@ -201,10 +244,32 @@ func (s *TourGroupService) DeleteTourGroup(id int) error {
 	return session.Commit()
 }
 
-// GetRoomRequirements 获取房间需求列表
+// GetRoomRequirements 获取房间需求列表（关联 waypoints 获取城市/晚数）
 func (s *TourGroupService) GetRoomRequirements(groupID int) ([]*repository.RoomRequirement, error) {
 	var requirements []*repository.RoomRequirement
 	err := database.Engine.Where("tour_group_id = ?", groupID).Asc("stay_date").Find(&requirements)
+	if err != nil {
+		return nil, err
+	}
+
+	// 批量加载 waypoints
+	if len(requirements) > 0 {
+		waypointIDs := make([]int, 0, len(requirements))
+		for _, req := range requirements {
+			waypointIDs = append(waypointIDs, req.WaypointID)
+		}
+		var waypoints []*repository.Waypoint
+		err = database.Engine.In("id", waypointIDs).Find(&waypoints)
+		if err == nil {
+			wpMap := make(map[int]*repository.Waypoint)
+			for _, wp := range waypoints {
+				wpMap[wp.ID] = wp
+			}
+			for _, req := range requirements {
+				req.Waypoint = wpMap[req.WaypointID]
+			}
+		}
+	}
 
 	// 加载关联的预订信息
 	for _, req := range requirements {
@@ -225,16 +290,10 @@ func (s *TourGroupService) GetRoomRequirements(groupID int) ([]*repository.RoomR
 				req.Status = "partial"
 			}
 		}
-
-		// 加载途径点信息
-		waypoint := &repository.Waypoint{}
-		has, _ := database.Engine.ID(req.WaypointID).Get(waypoint)
-		if has {
-			req.Waypoint = waypoint
-		}
+		req.Bookings = bookings
 	}
 
-	return requirements, err
+	return requirements, nil
 }
 
 // UpdateRoomRequirement 更新房间需求

@@ -54,6 +54,7 @@ func (h *RouteHandler) CreateRoute(c *gin.Context) {
 	var req struct {
 		Name        string                `json:"name" binding:"required"`
 		Description string                `json:"description"`
+		Status      string                `json:"status"`
 		Waypoints   []repository.Waypoint `json:"waypoints" binding:"required,dive"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -64,6 +65,10 @@ func (h *RouteHandler) CreateRoute(c *gin.Context) {
 	route := &repository.Route{
 		Name:        req.Name,
 		Description: req.Description,
+		Status:      req.Status,
+	}
+	if route.Status == "" {
+		route.Status = "active"
 	}
 
 	if err := h.service.CreateRoute(route, req.Waypoints); err != nil {

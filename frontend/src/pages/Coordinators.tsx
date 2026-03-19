@@ -15,8 +15,20 @@ export function Coordinators() {
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
-    status: 'active' as const,
+    status: 'active' as 'active' | 'inactive',
   })
+
+  const getStatusText = (status: string) => {
+    if (status === 'active') return '在职'
+    if (status === 'inactive') return '离职'
+    return status || '-'
+  }
+
+  const getStatusBadgeClass = (status: string) => {
+    if (status === 'active') return 'badge-success'
+    if (status === 'inactive') return 'badge-ghost'
+    return 'badge-ghost'
+  }
 
   useStrictSafeEffect(() => {
     loadCoordinators()
@@ -108,8 +120,8 @@ export function Coordinators() {
                   <td className="font-medium">{c.name}</td>
                   <td>{c.phone || '-'}</td>
                   <td>
-                    <span className={`badge ${c.status === 'active' ? 'badge-success' : 'badge-ghost'}`}>
-                      {c.status === 'active' ? '在职' : '离职'}
+                    <span className={`badge ${getStatusBadgeClass(c.status)}`}>
+                      {getStatusText(c.status)}
                     </span>
                   </td>
                   <td>
@@ -152,6 +164,17 @@ export function Coordinators() {
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                 />
+              </div>
+              <div className="form-control">
+                <label className="label"><span className="label-text">状态</span></label>
+                <select
+                  className="select select-bordered"
+                  value={formData.status}
+                  onChange={(e) => setFormData({ ...formData, status: e.target.value as 'active' | 'inactive' })}
+                >
+                  <option value="active">在职</option>
+                  <option value="inactive">离职</option>
+                </select>
               </div>
               <div className="modal-action">
                 <button type="button" className="btn" onClick={() => setShowModal(false)}>取消</button>

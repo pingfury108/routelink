@@ -13,12 +13,13 @@ export function RoutesPage() {
   const [showDetail, setShowDetail] = useState<Route | null>(null)
   const [editingRoute, setEditingRoute] = useState<Route | null>(null)
 
-  const [formData, setFormData] = useState({
+  const getDefaultFormData = () => ({
     name: '',
     description: '',
     status: 'active',
     waypoints: [{ city: '', day_num: 1, nights: 1, sort_order: 0 }] as Waypoint[],
   })
+  const [formData, setFormData] = useState(getDefaultFormData)
 
   useStrictSafeEffect(() => {
     loadRoutes()
@@ -37,8 +38,21 @@ export function RoutesPage() {
     }
   }
 
+  const normalizeWaypoints = (waypoints: Waypoint[]): Waypoint[] =>
+    waypoints.map((wp, index) => ({
+      ...wp,
+      sort_order: index,
+    }))
+
+  const closeEditModal = () => {
+    setShowModal(false)
+    setEditingRoute(null)
+    setFormData(getDefaultFormData())
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    const normalizedWaypoints = normalizeWaypoints(formData.waypoints)
     try {
       if (editingRoute) {
         // 更新现有路线
@@ -47,39 +61,73 @@ export function RoutesPage() {
           description: formData.description,
           status: formData.status,
         })
-        await routesApi.updateWaypoints(editingRoute.id, formData.waypoints)
+        await routesApi.updateWaypoints(editingRoute.id, normalizedWaypoints)
       } else {
         // 创建新路线
-        await routesApi.create(formData)
+        await routesApi.create({
+          name: formData.name,
+          description: formData.description,
+          status: formData.status,
+          waypoints: normalizedWaypoints,
+        })
       }
-      setShowModal(false)
-      setEditingRoute(null)
-      setFormData({
-        name: '',
-        description: '',
-        status: 'active',
-        waypoints: [{ city: '', day_num: 1, nights: 1, sort_order: 0 }],
-      })
+      closeEditModal()
       loadRoutes()
     } catch (err) {
       toast(editingRoute ? '更新失败' : '保存失败', 'error')
     }
   }
 
-  const openEditModal = (route: Route) => {
-    setEditingRoute(route)
+  const openEditModal = async (route: Route) => {
+    try {
+      const latestRoute = await routesApi.get(route.id)
+      if (!latestRoute) throw new Error('empty route')
+      setEditingRoute(latestRoute)
+      setFormData({
+        name: latestRoute.name,
+        description: latestRoute.description || '',
+        status: latestRoute.status || 'active',
+        waypoints: latestRoute.waypoints?.length
+          ? latestRoute.waypoints.map((wp, i) => ({
+              city: wp.city,
+              day_num: wp.day_num,
+              nights: wp.nights,
+              sort_order: wp.sort_order ?? i,
+            }))
+          : [{ city: '', day_num: 1, nights: 1, sort_order: 0 }],
+      })
+      setShowModal(true)
+    } catch (err) {
+      toast('加载路线详情失败', 'error')
+    }
+  }
+
+  const openDetailModal = async (route: Route) => {
+    try {
+      const latestRoute = await routesApi.get(route.id)
+      if (!latestRoute) throw new Error('empty route')
+      setShowDetail(latestRoute)
+    } catch (err) {
+      toast('加载路线详情失败', 'error')
+    }
+  }
+
+  const getStatusText = (status: string) => {
+    if (status === 'active') return '启用'
+    if (status === 'inactive') return '停用'
+    return status || '-'
+  }
+
+  const getStatusBadgeClass = (status: string) => {
+    if (status === 'active') return 'badge-success'
+    if (status === 'inactive') return 'badge-ghost'
+    return 'badge-ghost'
+  }
+
+  const handleCreate = () => {
+    setEditingRoute(null)
     setFormData({
-      name: route.name,
-      description: route.description || '',
-      status: route.status || 'active',
-      waypoints: route.waypoints?.length
-        ? route.waypoints.map((wp, i) => ({
-            city: wp.city,
-            day_num: wp.day_num,
-            nights: wp.nights,
-            sort_order: wp.sort_order ?? i,
-          }))
-        : [{ city: '', day_num: 1, nights: 1, sort_order: 0 }],
+      ...getDefaultFormData(),
     })
     setShowModal(true)
   }
@@ -128,16 +176,7 @@ export function RoutesPage() {
         <h1 className="text-2xl font-bold">旅游路线</h1>
         <button
           className="btn btn-primary"
-          onClick={() => {
-            setEditingRoute(null)
-            setFormData({
-              name: '',
-              description: '',
-              status: 'active',
-              waypoints: [{ city: '', day_num: 1, nights: 1, sort_order: 0 }],
-            })
-            setShowModal(true)
-          }}
+          onClick={handleCreate}
         >
           添加路线
         </button>
@@ -175,15 +214,15 @@ export function RoutesPage() {
                     </div>
                   </td>
                   <td>
-                    <span className={`badge ${route.status === 'active' ? 'badge-success' : 'badge-ghost'}`}>
-                      {route.status === 'active' ? '启用' : '停用'}
+                    <span className={`badge ${getStatusBadgeClass(route.status)}`}>
+                      {getStatusText(route.status)}
                     </span>
                   </td>
                   <td>
                     <div className="flex gap-2">
                       <button
                         className="btn btn-xs btn-ghost"
-                        onClick={() => setShowDetail(route)}
+                        onClick={() => openDetailModal(route)}
                       >
                         详情
                       </button>
@@ -311,12 +350,12 @@ export function RoutesPage() {
               </button>
 
               <div className="modal-action">
-                <button type="button" className="btn" onClick={() => { setShowModal(false); setEditingRoute(null); setFormData({ name: '', description: '', status: 'active', waypoints: [{ city: '', day_num: 1, nights: 1, sort_order: 0 }] }) }}>取消</button>
+                <button type="button" className="btn" onClick={closeEditModal}>取消</button>
                 <button type="submit" className="btn btn-primary">{editingRoute ? '更新' : '保存'}</button>
               </div>
             </form>
           </div>
-          <div className="modal-backdrop" onClick={() => { setShowModal(false); setEditingRoute(null); setFormData({ name: '', description: '', status: 'active', waypoints: [{ city: '', day_num: 1, nights: 1, sort_order: 0 }] }) }}></div>
+          <div className="modal-backdrop" onClick={closeEditModal}></div>
         </div>
       )}
 
@@ -325,7 +364,14 @@ export function RoutesPage() {
         <div className="modal modal-open">
           <div className="modal-box max-w-2xl">
             <h3 className="font-bold text-lg">{showDetail.name}</h3>
-            <p className="text-sm text-base-content/70 mt-2">{showDetail.description}</p>
+            <p className="text-sm text-base-content/70 mt-2">{showDetail.description || '-'}</p>
+            <div className="mt-3 flex gap-2 flex-wrap">
+              <span className={`badge ${getStatusBadgeClass(showDetail.status)}`}>
+                {getStatusText(showDetail.status)}
+              </span>
+              <span className="badge badge-ghost">总天数 {showDetail.total_days} 天</span>
+              <span className="badge badge-ghost">途径点 {showDetail.waypoints?.length || 0} 个</span>
+            </div>
             <div className="divider">行程</div>
             <div className="overflow-x-auto">
               <table className="table table-sm">
@@ -338,14 +384,20 @@ export function RoutesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {showDetail.waypoints?.map((wp, i) => (
-                    <tr key={i}>
-                      <td>{i + 1}</td>
-                      <td className="font-medium">{wp.city}</td>
-                      <td>第{wp.day_num}天</td>
-                      <td>{wp.nights}晚</td>
+                  {showDetail.waypoints?.length ? (
+                    showDetail.waypoints.map((wp, i) => (
+                      <tr key={i}>
+                        <td>{i + 1}</td>
+                        <td className="font-medium">{wp.city}</td>
+                        <td>第{wp.day_num}天</td>
+                        <td>{wp.nights}晚</td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={4} className="text-center text-base-content/60">暂无途径点</td>
                     </tr>
-                  ))}
+                  )}
                 </tbody>
               </table>
             </div>

@@ -102,6 +102,10 @@ func (s *RouteService) GetRouteWithWaypoints(id int) (*repository.Route, error) 
 	if err != nil {
 		return nil, err
 	}
+	route.Waypoints = waypoints
+	if route.Waypoints == nil {
+		route.Waypoints = []*repository.Waypoint{}
+	}
 
 	// 计算总天数
 	totalDays := 0

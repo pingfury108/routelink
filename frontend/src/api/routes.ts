@@ -18,10 +18,14 @@ export const routesApi = {
   list: (params?: RouteListParams) =>
     api.get<RouteListResponse>('/routes', params as Record<string, string>),
 
-  get: (id: number) =>
-    api.get<Route>(`/routes/${id}`),
+  get: async (id: number): Promise<Route> => {
+    const res = await api.get<Route>(`/routes/${id}`)
+    // 兼容后端返回 { data } 和直接返回对象 两种结构
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return ((res as any).data ?? res) as Route
+  },
 
-  create: (data: { name: string; description?: string; waypoints: Waypoint[] }) =>
+  create: (data: { name: string; description?: string; status?: string; waypoints: Waypoint[] }) =>
     api.post<Route>('/routes', data),
 
   update: (id: number, data: Partial<Route>) =>

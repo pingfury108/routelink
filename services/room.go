@@ -3,6 +3,8 @@ package services
 import (
 	"errors"
 	"fmt"
+	"sort"
+	"strings"
 	"time"
 
 	"routelink/internal/database"
@@ -45,9 +47,12 @@ func NewRoomService() *RoomService {
 
 // GetDailyNeeds 获取某天的房间需求
 func (s *RoomService) GetDailyNeeds(date time.Time, cityFilter string) ([]*repository.DailyHotelNeed, error) {
+	cityFilter = strings.TrimSpace(cityFilter)
+
 	// 查询所有当天的房间需求
+	datePrefix := date.Format("2006-01-02") + "%"
 	var requirements []*repository.RoomRequirement
-	err := database.Engine.Where("stay_date = ?", date.Format("2006-01-02")).Find(&requirements)
+	err := database.Engine.Where("stay_date LIKE ?", datePrefix).Find(&requirements)
 	if err != nil {
 		return nil, err
 	}
@@ -76,10 +81,10 @@ func (s *RoomService) GetDailyNeeds(date time.Time, cityFilter string) ([]*repos
 	for _, req := range requirements {
 		city := ""
 		if req.Waypoint != nil {
-			city = req.Waypoint.City
+			city = strings.TrimSpace(req.Waypoint.City)
 		}
 		// 城市过滤
-		if cityFilter != "" && city != cityFilter {
+		if cityFilter != "" && !strings.Contains(strings.ToLower(city), strings.ToLower(cityFilter)) {
 			continue
 		}
 
@@ -125,13 +130,7 @@ func (s *RoomService) GetCalendarView(monthStr, city string) (map[string][]*repo
 
 	// 获取该月所有天的需求
 	result := make(map[string][]*repository.DailyHotelNeed)
-	daysInMonth := 30
-	if month.Month() == 1 || month.Month() == 3 || month.Month() == 5 ||
-		month.Month() == 7 || month.Month() == 8 || month.Month() == 10 || month.Month() == 12 {
-		daysInMonth = 31
-	} else if month.Month() == 2 {
-		daysInMonth = 28
-	}
+	daysInMonth := time.Date(month.Year(), month.Month()+1, 0, 0, 0, 0, 0, time.Local).Day()
 
 	for day := 1; day <= daysInMonth; day++ {
 		date := time.Date(month.Year(), month.Month(), day, 0, 0, 0, 0, time.Local)
@@ -144,6 +143,202 @@ func (s *RoomService) GetCalendarView(monthStr, city string) (map[string][]*repo
 			result[dateStr] = needs
 		}
 	}
+
+	return result, nil
+}
+
+// GetDailyGroupStatus 获取某天的团队房态明细（用于日历下钻）
+func (s *RoomService) GetDailyGroupStatus(date time.Time, cityFilter string) ([]*repository.GroupRoomStatus, error) {
+	cityFilter = strings.TrimSpace(cityFilter)
+	dateStr := date.Format("2006-01-02")
+	datePrefix := dateStr + "%"
+
+	var requirements []*repository.RoomRequirement
+	if err := database.Engine.Where("stay_date LIKE ?", datePrefix).Find(&requirements); err != nil {
+		return nil, err
+	}
+	if len(requirements) == 0 {
+		return []*repository.GroupRoomStatus{}, nil
+	}
+
+	waypointIDs := make([]int, 0, len(requirements))
+	for _, req := range requirements {
+		waypointIDs = append(waypointIDs, req.WaypointID)
+	}
+	var waypoints []*repository.Waypoint
+	if err := database.Engine.In("id", waypointIDs).Find(&waypoints); err == nil {
+		wpMap := make(map[int]*repository.Waypoint, len(waypoints))
+		for _, wp := range waypoints {
+			wpMap[wp.ID] = wp
+		}
+		for _, req := range requirements {
+			req.Waypoint = wpMap[req.WaypointID]
+		}
+	}
+
+	filteredReqs := make([]*repository.RoomRequirement, 0, len(requirements))
+	groupIDSet := make(map[int]struct{})
+	reqIDs := make([]int, 0, len(requirements))
+	for _, req := range requirements {
+		city := ""
+		if req.Waypoint != nil {
+			city = strings.TrimSpace(req.Waypoint.City)
+		}
+		if cityFilter != "" && !strings.Contains(strings.ToLower(city), strings.ToLower(cityFilter)) {
+			continue
+		}
+		filteredReqs = append(filteredReqs, req)
+		groupIDSet[req.TourGroupID] = struct{}{}
+		reqIDs = append(reqIDs, req.ID)
+	}
+	if len(filteredReqs) == 0 {
+		return []*repository.GroupRoomStatus{}, nil
+	}
+
+	groupIDs := make([]int, 0, len(groupIDSet))
+	for id := range groupIDSet {
+		groupIDs = append(groupIDs, id)
+	}
+
+	var groups []*repository.TourGroup
+	if err := database.Engine.In("id", groupIDs).Find(&groups); err != nil {
+		return nil, err
+	}
+
+	routeIDSet := make(map[int]struct{})
+	coordinatorIDSet := make(map[int]struct{})
+	for _, g := range groups {
+		routeIDSet[g.RouteID] = struct{}{}
+		coordinatorIDSet[g.CoordinatorID] = struct{}{}
+	}
+
+	routeIDs := make([]int, 0, len(routeIDSet))
+	for id := range routeIDSet {
+		routeIDs = append(routeIDs, id)
+	}
+	coordinatorIDs := make([]int, 0, len(coordinatorIDSet))
+	for id := range coordinatorIDSet {
+		coordinatorIDs = append(coordinatorIDs, id)
+	}
+
+	routeMap := make(map[int]*repository.Route)
+	if len(routeIDs) > 0 {
+		var routes []*repository.Route
+		if err := database.Engine.In("id", routeIDs).Find(&routes); err == nil {
+			for _, route := range routes {
+				routeMap[route.ID] = route
+			}
+		}
+	}
+
+	coordinatorMap := make(map[int]*repository.Coordinator)
+	if len(coordinatorIDs) > 0 {
+		var coordinators []*repository.Coordinator
+		if err := database.Engine.In("id", coordinatorIDs).Find(&coordinators); err == nil {
+			for _, c := range coordinators {
+				coordinatorMap[c.ID] = c
+			}
+		}
+	}
+
+	var bookings []*repository.RoomBooking
+	if err := database.Engine.In("room_requirement_id", reqIDs).Find(&bookings); err != nil {
+		return nil, err
+	}
+
+	hotelIDSet := make(map[int]struct{})
+	roomTypeIDSet := make(map[int]struct{})
+	for _, b := range bookings {
+		hotelIDSet[b.HotelID] = struct{}{}
+		roomTypeIDSet[b.RoomTypeID] = struct{}{}
+	}
+
+	hotelMap := make(map[int]*repository.Hotel)
+	if len(hotelIDSet) > 0 {
+		hotelIDs := make([]int, 0, len(hotelIDSet))
+		for id := range hotelIDSet {
+			hotelIDs = append(hotelIDs, id)
+		}
+		var hotels []*repository.Hotel
+		if err := database.Engine.In("id", hotelIDs).Find(&hotels); err == nil {
+			for _, hotel := range hotels {
+				hotelMap[hotel.ID] = hotel
+			}
+		}
+	}
+
+	roomTypeMap := make(map[int]*repository.RoomType)
+	if len(roomTypeIDSet) > 0 {
+		roomTypeIDs := make([]int, 0, len(roomTypeIDSet))
+		for id := range roomTypeIDSet {
+			roomTypeIDs = append(roomTypeIDs, id)
+		}
+		var roomTypes []*repository.RoomType
+		if err := database.Engine.In("id", roomTypeIDs).Find(&roomTypes); err == nil {
+			for _, roomType := range roomTypes {
+				roomTypeMap[roomType.ID] = roomType
+			}
+		}
+	}
+
+	bookingsByReq := make(map[int][]repository.RoomBooking)
+	for _, b := range bookings {
+		b.Hotel = hotelMap[b.HotelID]
+		b.RoomType = roomTypeMap[b.RoomTypeID]
+		bookingsByReq[b.RoomRequirementID] = append(bookingsByReq[b.RoomRequirementID], *b)
+	}
+
+	groupMap := make(map[int]*repository.GroupRoomStatus, len(groups))
+	for _, group := range groups {
+		group.Route = routeMap[group.RouteID]
+		group.Coordinator = coordinatorMap[group.CoordinatorID]
+		groupMap[group.ID] = &repository.GroupRoomStatus{
+			TourGroup:    *group,
+			Requirements: []repository.RoomRequirementWithBooking{},
+		}
+	}
+
+	for _, req := range filteredReqs {
+		bookings := bookingsByReq[req.ID]
+		bookedRooms := 0
+		for _, booking := range bookings {
+			if booking.Status == "cancelled" {
+				continue
+			}
+			bookedRooms += booking.RoomCount
+		}
+		pendingRooms := req.RoomCount - bookedRooms
+		if pendingRooms < 0 {
+			pendingRooms = 0
+		}
+
+		groupStatus, ok := groupMap[req.TourGroupID]
+		if !ok {
+			continue
+		}
+		groupStatus.Requirements = append(groupStatus.Requirements, repository.RoomRequirementWithBooking{
+			RoomRequirement: *req,
+			Bookings:        bookings,
+		})
+		groupStatus.TotalRooms += req.RoomCount
+		groupStatus.BookedRooms += bookedRooms
+		groupStatus.PendingRooms += pendingRooms
+	}
+
+	result := make([]*repository.GroupRoomStatus, 0, len(groupMap))
+	for _, item := range groupMap {
+		if len(item.Requirements) == 0 {
+			continue
+		}
+		sort.Slice(item.Requirements, func(i, j int) bool {
+			return item.Requirements[i].StayDate.Time.Before(item.Requirements[j].StayDate.Time)
+		})
+		result = append(result, item)
+	}
+
+	sort.Slice(result, func(i, j int) bool {
+		return result[i].StartDate.Time.Before(result[j].StartDate.Time)
+	})
 
 	return result, nil
 }

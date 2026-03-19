@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { AvailableHotel, DailyHotelNeed, RoomBooking } from './types'
+import type { AvailableHotel, DailyGroupRoomStatus, DailyHotelNeed, RoomBooking } from './types'
 
 export const roomsApi = {
   // 日历视图
@@ -8,6 +8,12 @@ export const roomsApi = {
 
   getCalendarView: (month: string, city?: string) =>
     api.get<Record<string, DailyHotelNeed[]>>(`/rooms/calendar`, { month, ...(city && { city }) }),
+
+  getDailyGroupStatus: async (date: string, city?: string): Promise<DailyGroupRoomStatus[]> => {
+    const res = await api.get<DailyGroupRoomStatus[]>('/rooms/daily-group-status', { date, ...(city && { city }) })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return ((res as any).data ?? res) as DailyGroupRoomStatus[]
+  },
 
   getAvailableHotels: async (date: string, city: string): Promise<AvailableHotel[]> => {
     const res = await api.get<AvailableHotel[]>('/rooms/available-hotels', { date, city })

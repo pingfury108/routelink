@@ -197,6 +197,9 @@ type DailyHotelNeed struct {
 type GroupRoomStatus struct {
 	TourGroup
 	Requirements []RoomRequirementWithBooking `json:"requirements"`
+	TotalRooms   int                          `json:"total_rooms"`
+	BookedRooms  int                          `json:"booked_rooms"`
+	PendingRooms int                          `json:"pending_rooms"`
 }
 
 type RoomRequirementWithBooking struct {

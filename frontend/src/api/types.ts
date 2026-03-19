@@ -131,3 +131,28 @@ export interface DailyHotelNeed {
   booked_rooms: number
   pending_rooms: number
 }
+
+export interface DailyGroupRoomStatus {
+  id: number
+  group_code: string
+  route_id: number
+  coordinator_id: number
+  start_date: string
+  end_date?: string
+  status: TourGroup['status']
+  people_count: number
+  remark?: string
+  route?: Route
+  coordinator?: Coordinator
+  total_rooms: number
+  booked_rooms: number
+  pending_rooms: number
+  requirements: Array<{
+    id: number
+    stay_date: string
+    room_count: number
+    status: RoomRequirement['status']
+    waypoint?: Waypoint
+    bookings: RoomBooking[]
+  }>
+}

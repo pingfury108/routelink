@@ -39,6 +39,26 @@ func (h *RoomHandler) GetDailyNeeds(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": needs})
 }
 
+// GetDailyGroupStatus 获取某天的团队房态明细（用于日历下钻）
+func (h *RoomHandler) GetDailyGroupStatus(c *gin.Context) {
+	dateStr := c.Query("date")
+	city := c.Query("city")
+
+	date, err := time.Parse("2006-01-02", dateStr)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid date format, use YYYY-MM-DD"})
+		return
+	}
+
+	statuses, err := h.service.GetDailyGroupStatus(date, city)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": statuses})
+}
+
 // GetCalendarView 获取日历视图（某月份）
 func (h *RoomHandler) GetCalendarView(c *gin.Context) {
 	monthStr := c.Query("month") // YYYY-MM

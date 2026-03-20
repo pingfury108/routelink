@@ -848,7 +848,7 @@ export function TourGroupDetail() {
                 formType="room_booking_upsert"
                 options={{
                   hotels: availableHotels.map((h) => ({ id: h.id, name: h.name })),
-                  room_types: availableHotels.flatMap((h) => h.room_types.map((rt) => ({ id: rt.id, name: rt.name }))),
+                  room_types: availableHotels.flatMap((h) => (h.room_types ?? []).map((rt) => ({ id: rt.id, name: rt.name }))),
                 }}
                 onApply={applyBookingAI}
               />
@@ -891,7 +891,7 @@ export function TourGroupDetail() {
                     <option value="">请选择</option>
                     {availableHotels
                       .find(h => h.id === bookingForm.hotel_id)
-                      ?.room_types.map((rt) => (
+                      ?.room_types?.map((rt) => (
                         <option key={rt.id} value={rt.id}>
                           {rt.name} - ¥{(rt.price / 100).toFixed(2)}
                         </option>
@@ -985,7 +985,7 @@ export function TourGroupDetail() {
                 formType="room_booking_upsert"
                 options={{
                   hotels: availableHotels.map((h) => ({ id: h.id, name: h.name })),
-                  room_types: availableHotels.flatMap((h) => h.room_types.map((rt) => ({ id: rt.id, name: rt.name }))),
+                  room_types: availableHotels.flatMap((h) => (h.room_types ?? []).map((rt) => ({ id: rt.id, name: rt.name }))),
                 }}
                 onApply={applyBookingAI}
               />
@@ -1028,7 +1028,7 @@ export function TourGroupDetail() {
                     <option value="">请选择</option>
                     {availableHotels
                       .find(h => h.id === bookingForm.hotel_id)
-                      ?.room_types.map((rt) => (
+                      ?.room_types?.map((rt) => (
                         <option key={rt.id} value={rt.id}>
                           {rt.name} - ¥{(rt.price / 100).toFixed(2)}
                         </option>

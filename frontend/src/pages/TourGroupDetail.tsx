@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { tourGroupsApi, roomsApi, coordinatorsApi, type AvailableHotel, type RoomBooking, type TourGroup, type RoomRequirement, type Coordinator } from '../api'
+import { tourGroupsApi, roomsApi, coordinatorsApi, type AvailableHotel, type TourGroup, type RoomRequirement, type Coordinator } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
@@ -15,34 +15,23 @@ export function TourGroupDetail() {
   const [group, setGroup] = useState<TourGroup | null>(null)
   const [coordinators, setCoordinators] = useState<Coordinator[]>([])
   const [requirements, setRequirements] = useState<RoomRequirement[]>([])
-  const [requirementSnapshot, setRequirementSnapshot] = useState<Record<number, {
-    room_type_need: string
+  type RowBookingDraft = {
+    hotel_id: number
+    room_type_id: number
     room_count: number
-    remark: string
-  }>>({})
+    price_per_night: number
+  }
+
+  const [bookingDrafts, setBookingDrafts] = useState<Record<number, RowBookingDraft>>({})
+  const [availableHotelsByReq, setAvailableHotelsByReq] = useState<Record<number, AvailableHotel[]>>({})
+  const [savingBookingReqId, setSavingBookingReqId] = useState<number | null>(null)
+  const [expandedReqIds, setExpandedReqIds] = useState<Record<number, boolean>>({})
   const [loading, setLoading] = useState(true)
-  const [showBookingModal, setShowBookingModal] = useState(false)
-  const [showEditBookingModal, setShowEditBookingModal] = useState(false)
   const [showEditGroupModal, setShowEditGroupModal] = useState(false)
   const [showHotelNotice, setShowHotelNotice] = useState(false)
   const [noticeMode, setNoticeMode] = useState<'confirm' | 'change'>('confirm')
   const [selectedNoticeHotelId, setSelectedNoticeHotelId] = useState(0)
   const [hotelNoticeText, setHotelNoticeText] = useState('')
-  const [selectedReq, setSelectedReq] = useState<RoomRequirement | null>(null)
-  const [editingReq, setEditingReq] = useState<RoomRequirement | null>(null)
-  const [editingBooking, setEditingBooking] = useState<RoomBooking | null>(null)
-  const [availableHotels, setAvailableHotels] = useState<AvailableHotel[]>([])
-
-  const [bookingForm, setBookingForm] = useState({
-    hotel_id: 0,
-    room_type_id: 0,
-    room_count: 1,
-    price_per_night: 0,
-    confirmation_no: '',
-    contact_person: '',
-    contact_phone: '',
-    remark: '',
-  })
   const [groupForm, setGroupForm] = useState({
     group_code: '',
     coordinator_id: 0,
@@ -92,15 +81,12 @@ export function TourGroupDetail() {
       const res = await tourGroupsApi.getRoomRequirements(groupId)
       const list = res || []
       setRequirements(list)
-      const snapshot: Record<number, { room_type_need: string; room_count: number; remark: string }> = {}
+      const bookingInit: Record<number, RowBookingDraft> = {}
       list.forEach((item) => {
-        snapshot[item.id] = {
-          room_type_need: item.room_type_need || '',
-          room_count: item.room_count || 0,
-          remark: item.remark || '',
-        }
+        bookingInit[item.id] = toDraft(item)
       })
-      setRequirementSnapshot(snapshot)
+      setBookingDrafts(bookingInit)
+      await loadAvailableHotelsForRequirements(list)
     } catch (err) {
       console.error('Failed to load requirements:', err)
     } finally {
@@ -118,217 +104,122 @@ export function TourGroupDetail() {
     }
   }
 
-  const calcRequirementStatus = (req: RoomRequirement): RoomRequirement['status'] => {
-    const bookedCount = (req.bookings || []).reduce((sum, booking) => {
-      if (booking.status === 'cancelled') return sum
-      return sum + booking.room_count
-    }, 0)
-    if (req.room_count > 0 && bookedCount >= req.room_count) return 'booked'
-    if (bookedCount > 0) return 'partial'
-    return 'pending'
-  }
-
-  const handleUpdateRequirement = async (reqId: number, updates: Partial<RoomRequirement>) => {
-    const snapshot = requirementSnapshot[reqId]
-    if (!snapshot) return
-
-    const hasRoomTypeNeed = Object.prototype.hasOwnProperty.call(updates, 'room_type_need')
-    const hasRoomCount = Object.prototype.hasOwnProperty.call(updates, 'room_count')
-    const hasRemark = Object.prototype.hasOwnProperty.call(updates, 'remark')
-
-    const nextRoomTypeNeed = updates.room_type_need || ''
-    const nextRoomCount = updates.room_count || 0
-    const nextRemark = updates.remark || ''
-
-    const noChanges =
-      (!hasRoomTypeNeed || nextRoomTypeNeed === snapshot.room_type_need) &&
-      (!hasRoomCount || nextRoomCount === snapshot.room_count) &&
-      (!hasRemark || nextRemark === snapshot.remark)
-
-    if (noChanges) return
-
-    try {
-      await tourGroupsApi.updateRoomRequirement(reqId, updates)
-      setRequirementSnapshot((prev) => ({
-        ...prev,
-        [reqId]: {
-          room_type_need: hasRoomTypeNeed ? nextRoomTypeNeed : snapshot.room_type_need,
-          room_count: hasRoomCount ? nextRoomCount : snapshot.room_count,
-          remark: hasRemark ? nextRemark : snapshot.remark,
-        },
-      }))
-      if (hasRoomCount) {
-        setRequirements((prev) =>
-          prev.map((item) => {
-            if (item.id !== reqId) return item
-            const updated = { ...item, room_count: nextRoomCount }
-            return { ...updated, status: calcRequirementStatus(updated) }
-          })
-        )
-      }
-    } catch (err) {
-      toast('更新失败', 'error')
-      setRequirements((prev) =>
-        prev.map((item) => {
-          if (item.id !== reqId) return item
-          return {
-            ...item,
-            room_type_need: snapshot.room_type_need,
-            room_count: snapshot.room_count,
-            remark: snapshot.remark,
-            status: calcRequirementStatus({
-              ...item,
-              room_count: snapshot.room_count,
-            }),
-          }
-        })
-      )
-    }
-  }
-
-  const openBookingModal = async (req: RoomRequirement) => {
-    if ((req.room_count || 0) <= 0) {
-      toast('请先填写房间需求数量', 'error')
-      return
-    }
-
-    setSelectedReq(req)
-    setBookingForm({
+  function toDraft(req: RoomRequirement): RowBookingDraft {
+    return {
       hotel_id: 0,
       room_type_id: 0,
-      room_count: req.room_count || 1,
+      room_count: req.room_count > 0 ? req.room_count : 1,
       price_per_night: 0,
-      confirmation_no: '',
-      contact_person: '',
-      contact_phone: '',
-      remark: '',
+    }
+  }
+
+  const getCheckOutDate = (req: RoomRequirement) => {
+    return new Date(
+      new Date(req.stay_date).getTime() + (req.waypoint?.nights || 1) * 24 * 60 * 60 * 1000
+    ).toISOString().split('T')[0]
+  }
+
+  async function loadAvailableHotelsForRequirements(list: RoomRequirement[]) {
+    const keyToHotels = new Map<string, AvailableHotel[]>()
+    const reqToKey = new Map<number, string>()
+    const keys = new Set<string>()
+    list.forEach((req) => {
+      const city = req.waypoint?.city || ''
+      const key = `${req.stay_date}|${city}`
+      reqToKey.set(req.id, key)
+      keys.add(key)
     })
 
-    // 加载可用酒店
-    try {
-      const res = await roomsApi.getAvailableHotels(req.stay_date, req.waypoint?.city || '')
-      setAvailableHotels(res || [])
-    } catch (err) {
-      console.error('Failed to load hotels:', err)
-    }
+    await Promise.all(
+      Array.from(keys).map(async (key) => {
+        const [date, city] = key.split('|')
+        try {
+          const hotels = await roomsApi.getAvailableHotels(date, city)
+          keyToHotels.set(key, hotels || [])
+        } catch {
+          keyToHotels.set(key, [])
+        }
+      })
+    )
 
-    setShowBookingModal(true)
-  }
-
-  const openEditBookingModal = async (req: RoomRequirement, booking: RoomBooking) => {
-    if (booking.status === 'cancelled') {
-      toast('已取消预订不可编辑', 'error')
-      return
-    }
-
-    setEditingReq(req)
-    setEditingBooking(booking)
-    setBookingForm({
-      hotel_id: booking.hotel_id,
-      room_type_id: booking.room_type_id,
-      room_count: booking.room_count,
-      price_per_night: booking.price_per_night,
-      confirmation_no: booking.confirmation_no || '',
-      contact_person: booking.contact_person || '',
-      contact_phone: booking.contact_phone || '',
-      remark: booking.remark || '',
+    const next: Record<number, AvailableHotel[]> = {}
+    list.forEach((req) => {
+      const key = reqToKey.get(req.id) || ''
+      next[req.id] = keyToHotels.get(key) || []
     })
-
-    try {
-      const res = await roomsApi.getAvailableHotels(req.stay_date, req.waypoint?.city || '')
-      setAvailableHotels(res || [])
-    } catch (err) {
-      console.error('Failed to load hotels:', err)
-    }
-
-    setShowEditBookingModal(true)
+    setAvailableHotelsByReq(next)
   }
 
-  const closeCreateBookingModal = () => {
-    setShowBookingModal(false)
-    setSelectedReq(null)
-    setAvailableHotels([])
+  const updateBookingDraft = (reqId: number, patch: Partial<RowBookingDraft>) => {
+    setBookingDrafts((prev) => ({
+      ...prev,
+      [reqId]: {
+        ...(prev[reqId] || {
+          booking_id: 0,
+          hotel_id: 0,
+          room_type_id: 0,
+          room_count: 1,
+          price_per_night: 0,
+        }),
+        ...patch,
+      },
+    }))
   }
 
-  const closeEditBookingModal = () => {
-    setShowEditBookingModal(false)
-    setEditingReq(null)
-    setEditingBooking(null)
-    setAvailableHotels([])
-  }
-
-  const handleCreateBooking = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!selectedReq) return
-    if (bookingForm.hotel_id <= 0 || bookingForm.room_type_id <= 0) {
+  const handleSaveBookingInline = async (req: RoomRequirement) => {
+    const draft = bookingDrafts[req.id]
+    if (!draft) return
+    if (draft.hotel_id <= 0 || draft.room_type_id <= 0) {
       toast('请选择酒店和房型', 'error')
       return
     }
-    if (bookingForm.room_count <= 0) {
-      toast('房间数需大于 0', 'error')
+    if (draft.room_count <= 0) {
+      toast('预订房间数需大于 0', 'error')
+      return
+    }
+    if (draft.price_per_night <= 0) {
+      toast('每晚价格需大于 0', 'error')
       return
     }
 
+    setSavingBookingReqId(req.id)
     try {
       await roomsApi.createBooking({
-        room_requirement_id: selectedReq.id,
-        hotel_id: bookingForm.hotel_id,
-        room_type_id: bookingForm.room_type_id,
-        room_count: bookingForm.room_count,
-        price_per_night: bookingForm.price_per_night,
-        check_in_date: selectedReq.stay_date,
-        check_out_date: new Date(new Date(selectedReq.stay_date).getTime() + (selectedReq.waypoint?.nights || 1) * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        confirmation_no: bookingForm.confirmation_no,
-        contact_person: bookingForm.contact_person,
-        contact_phone: bookingForm.contact_phone,
-        remark: bookingForm.remark,
+        room_requirement_id: req.id,
+        hotel_id: draft.hotel_id,
+        room_type_id: draft.room_type_id,
+        room_count: draft.room_count,
+        price_per_night: draft.price_per_night,
+        check_in_date: req.stay_date,
+        check_out_date: getCheckOutDate(req),
         status: 'confirmed',
       })
-      closeCreateBookingModal()
-      loadRequirements()
+      await loadRequirements()
+      updateBookingDraft(req.id, toDraft(req))
+      toast('预订已保存', 'success')
     } catch (err) {
-      toast('预订失败', 'error')
+      toast('保存预订失败', 'error')
+    } finally {
+      setSavingBookingReqId(null)
     }
   }
 
-  const handleUpdateBooking = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!editingBooking) return
-    if (bookingForm.hotel_id <= 0 || bookingForm.room_type_id <= 0) {
-      toast('请选择酒店和房型', 'error')
-      return
-    }
-    if (bookingForm.room_count <= 0) {
-      toast('房间数需大于 0', 'error')
-      return
-    }
-
-    try {
-      await roomsApi.updateBooking(editingBooking.id, {
-        hotel_id: bookingForm.hotel_id,
-        room_type_id: bookingForm.room_type_id,
-        room_count: bookingForm.room_count,
-        price_per_night: bookingForm.price_per_night,
-        confirmation_no: bookingForm.confirmation_no,
-        contact_person: bookingForm.contact_person,
-        contact_phone: bookingForm.contact_phone,
-        remark: bookingForm.remark,
-      })
-      closeEditBookingModal()
-      loadRequirements()
-    } catch (err) {
-      toast('更新预订失败', 'error')
-    }
-  }
-
-  const handleCancelBooking = async (bookingId: number) => {
-    if (!await confirm({ message: '确定取消该预订？', danger: true })) return
+  const handleCancelBookingInline = async (req: RoomRequirement, bookingId: number) => {
+    if (!await confirm({ message: '确定取消这条预订？', danger: true })) return
+    setSavingBookingReqId(req.id)
     try {
       await roomsApi.cancelBooking(bookingId)
-      loadRequirements()
+      await loadRequirements()
+      toast('预订已取消', 'success')
     } catch (err) {
       toast('取消预订失败', 'error')
+    } finally {
+      setSavingBookingReqId(null)
     }
+  }
+
+  const toggleExpandReq = (reqId: number) => {
+    setExpandedReqIds((prev) => ({ ...prev, [reqId]: !prev[reqId] }))
   }
 
   const handleUpdateGroupStatus = async (status: TourGroup['status']) => {
@@ -389,31 +280,6 @@ export function TourGroupDetail() {
       ...(typeof values.guide_name === 'string' ? { guide_name: values.guide_name } : {}),
       ...(typeof values.guide_phone === 'string' ? { guide_phone: values.guide_phone } : {}),
       ...(typeof values.people_count === 'number' ? { people_count: values.people_count } : {}),
-      ...(typeof values.remark === 'string' ? { remark: values.remark } : {}),
-    }))
-  }
-
-  const applyRequirementAI = (reqId: number, values: Record<string, unknown>) => {
-    const patch: { room_type_need?: string; room_count?: number; remark?: string } = {}
-    if (typeof values.room_type_need === 'string') patch.room_type_need = values.room_type_need
-    if (typeof values.room_count === 'number') patch.room_count = values.room_count
-    if (typeof values.remark === 'string') patch.remark = values.remark
-    if (Object.keys(patch).length === 0) return
-
-    setRequirements((prev) => prev.map((r) => (r.id === reqId ? { ...r, ...patch } : r)))
-    handleUpdateRequirement(reqId, patch)
-  }
-
-  const applyBookingAI = (values: Record<string, unknown>) => {
-    setBookingForm((prev) => ({
-      ...prev,
-      ...(typeof values.hotel_id === 'number' ? { hotel_id: values.hotel_id } : {}),
-      ...(typeof values.room_type_id === 'number' ? { room_type_id: values.room_type_id } : {}),
-      ...(typeof values.room_count === 'number' ? { room_count: values.room_count } : {}),
-      ...(typeof values.price_per_night === 'number' ? { price_per_night: values.price_per_night } : {}),
-      ...(typeof values.confirmation_no === 'string' ? { confirmation_no: values.confirmation_no } : {}),
-      ...(typeof values.contact_person === 'string' ? { contact_person: values.contact_person } : {}),
-      ...(typeof values.contact_phone === 'string' ? { contact_phone: values.contact_phone } : {}),
       ...(typeof values.remark === 'string' ? { remark: values.remark } : {}),
     }))
   }
@@ -659,130 +525,157 @@ export function TourGroupDetail() {
           <div className="space-y-6">
             {/* 房间需求表格 */}
             <div className="overflow-x-auto">
-              <table className="table table-zebra">
+              <table className="table">
                 <thead>
                   <tr>
                     <th>城市</th>
                     <th>入住日期</th>
                     <th>晚数</th>
-                    <th>房型需求</th>
-                    <th>房间数</th>
                     <th>状态</th>
-                    <th>备注</th>
-                    <th>操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {requirements.map((req) => (
-                    <tr key={req.id}>
-                      <td className="font-medium">{req.waypoint?.city || '-'}</td>
-                      <td>{req.stay_date}</td>
-                      <td>{req.waypoint?.nights || 1}晚</td>
-                      <td>
-                        <input
-                          type="text"
-                          className="input input-bordered input-sm w-full"
-                          value={req.room_type_need || ''}
-                          onChange={(e) => {
-                            setRequirements(requirements.map(r => r.id === req.id ? { ...r, room_type_need: e.target.value } : r))
-                          }}
-                          onBlur={() => handleUpdateRequirement(req.id, { room_type_need: req.room_type_need })}
-                          placeholder="如：标准间"
-                        />
-                      </td>
-                      <td>
-                        <input
-                          type="number"
-                          className="input input-bordered input-sm w-20"
-                          value={req.room_count}
-                          onChange={(e) => {
-                            const count = parseInt(e.target.value) || 0
-                            setRequirements(requirements.map(r => r.id === req.id ? { ...r, room_count: count } : r))
-                          }}
-                          onBlur={() => handleUpdateRequirement(req.id, { room_count: req.room_count })}
-                        />
-                      </td>
-                      <td>{getStatusBadge(req.status)}</td>
-                      <td>
-                        <input
-                          type="text"
-                          className="input input-bordered input-sm w-full"
-                          value={req.remark || ''}
-                          onChange={(e) => {
-                            setRequirements(requirements.map(r => r.id === req.id ? { ...r, remark: e.target.value } : r))
-                          }}
-                          onBlur={() => handleUpdateRequirement(req.id, { remark: req.remark })}
-                          placeholder="备注"
-                        />
-                      </td>
-                      <td>
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            className="btn btn-sm btn-primary"
-                            onClick={() => openBookingModal(req)}
-                          >
-                            预订
-                          </button>
-                          <AIFormAssist
-                            formType="room_requirement_update"
-                            onApply={(values) => applyRequirementAI(req.id, values)}
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* 预订记录 */}
-            <div className="divider">已预订记录</div>
-            <div className="overflow-x-auto">
-              <table className="table table-sm">
-                <thead>
-                  <tr>
-                    <th>城市</th>
                     <th>酒店</th>
                     <th>房型</th>
-                    <th>房间数</th>
-                    <th>价格</th>
-                    <th>确认号</th>
-                    <th>联系人</th>
+                    <th>预订间数</th>
+                    <th>价格/晚</th>
                     <th>操作</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {requirements.flatMap(req =>
-                    (req.bookings || []).map((booking) => (
-                      <tr key={booking.id}>
-                        <td>{req.waypoint?.city || '-'}</td>
-                        <td>{booking.hotel?.name || '-'}</td>
-                        <td>{booking.room_type?.name || '-'}</td>
-                        <td>{booking.room_count}间</td>
-                        <td>¥{(booking.price_per_night / 100).toFixed(2)}/晚</td>
-                        <td>{booking.confirmation_no || '-'}</td>
-                        <td>{booking.contact_person || '-'}{booking.contact_phone ? ` ${booking.contact_phone}` : ''}</td>
-                        <td>
-                          <div className="flex gap-2">
-                            <button
-                              className="btn btn-xs btn-ghost btn-primary"
-                              onClick={() => openEditBookingModal(req, booking)}
-                              disabled={booking.status === 'cancelled'}
+                  {requirements.map((req) => {
+                    const rowHotels = availableHotelsByReq[req.id] || []
+                    const draft = bookingDrafts[req.id] || toDraft(req)
+                    const selectedHotel = rowHotels.find((h) => h.id === draft.hotel_id)
+                    const rowRoomTypes = selectedHotel?.room_types || []
+                    const activeBookings = (req.bookings || []).filter((b) => b.status !== 'cancelled')
+                    const isExpanded = !!expandedReqIds[req.id]
+                    return (
+                      <Fragment key={req.id}>
+                        <tr key={req.id}>
+                          <td className="font-medium">{req.waypoint?.city || '-'}</td>
+                          <td>{req.stay_date}</td>
+                          <td>{req.waypoint?.nights || 1}晚</td>
+                          <td>{getStatusBadge(req.status)}</td>
+                          <td>
+                            <select
+                              className="select select-bordered select-sm w-36"
+                              value={draft.hotel_id}
+                              onChange={(e) => {
+                                const hotelId = Number(e.target.value) || 0
+                                updateBookingDraft(req.id, {
+                                  hotel_id: hotelId,
+                                  room_type_id: 0,
+                                  price_per_night: 0,
+                                })
+                              }}
                             >
-                              编辑
+                              <option value={0}>选择酒店</option>
+                              {rowHotels.map((h) => (
+                                <option key={h.id} value={h.id}>{h.name}</option>
+                              ))}
+                            </select>
+                          </td>
+                          <td>
+                            <select
+                              className="select select-bordered select-sm w-36"
+                              value={draft.room_type_id}
+                              onChange={(e) => {
+                                const roomTypeId = Number(e.target.value) || 0
+                                const roomType = rowRoomTypes.find((rt) => rt.id === roomTypeId)
+                                updateBookingDraft(req.id, {
+                                  room_type_id: roomTypeId,
+                                  price_per_night: roomType?.price || draft.price_per_night || 0,
+                                })
+                              }}
+                              disabled={draft.hotel_id <= 0}
+                            >
+                              <option value={0}>选择房型</option>
+                              {rowRoomTypes.map((rt) => (
+                                <option key={rt.id} value={rt.id}>
+                                  {rt.name} - ¥{(rt.price / 100).toFixed(2)}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td>
+                          <input
+                            type="number"
+                            className="input input-bordered input-sm w-16"
+                            value={draft.room_count}
+                            onChange={(e) => updateBookingDraft(req.id, { room_count: parseInt(e.target.value) || 0 })}
+                            min={1}
+                          />
+                          </td>
+                          <td>
+                          <input
+                            type="number"
+                            className="input input-bordered input-sm w-20"
+                            value={draft.price_per_night}
+                            onChange={(e) => updateBookingDraft(req.id, { price_per_night: parseInt(e.target.value) || 0 })}
+                            min={0}
+                          />
+                        </td>
+                        <td>
+                          <div className="flex flex-col items-start gap-1 min-w-28">
+                            <button
+                              className="btn btn-xs btn-primary w-28 justify-center whitespace-nowrap"
+                              onClick={() => handleSaveBookingInline(req)}
+                              disabled={savingBookingReqId === req.id}
+                            >
+                              新增预订
                             </button>
                             <button
-                              className="btn btn-xs btn-error btn-ghost"
-                              onClick={() => handleCancelBooking(booking.id)}
-                              disabled={booking.status === 'cancelled'}
+                              className="btn btn-xs btn-ghost w-28 justify-center whitespace-nowrap"
+                              onClick={() => toggleExpandReq(req.id)}
                             >
-                              取消
+                              {isExpanded ? '收起列表' : `查看列表（${activeBookings.length}）`}
                             </button>
                           </div>
-                        </td>
-                      </tr>
-                    ))
-                  )}
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr key={`${req.id}-expanded`}>
+                            <td colSpan={9}>
+                              {activeBookings.length === 0 ? (
+                                <div className="text-sm text-base-content/70 py-2">暂无预订记录</div>
+                              ) : (
+                                <div className="overflow-x-auto">
+                                  <table className="table table-xs">
+                                    <thead>
+                                      <tr>
+                                        <th>酒店</th>
+                                        <th>房型</th>
+                                        <th>间数</th>
+                                        <th>价格/晚</th>
+                                        <th>操作</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {activeBookings.map((booking) => (
+                                        <tr key={booking.id}>
+                                          <td>{booking.hotel?.name || '-'}</td>
+                                          <td>{booking.room_type?.name || '-'}</td>
+                                          <td>{booking.room_count}</td>
+                                          <td>¥{(booking.price_per_night / 100).toFixed(2)}</td>
+                                          <td>
+                                            <button
+                                              className="btn btn-xs btn-error btn-ghost"
+                                              onClick={() => handleCancelBookingInline(req, booking.id)}
+                                              disabled={savingBookingReqId === req.id}
+                                            >
+                                              取消
+                                            </button>
+                                          </td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
@@ -837,282 +730,6 @@ export function TourGroupDetail() {
           </div>
         )}
       </div>
-
-      {/* 预订模态框 */}
-      {showBookingModal && selectedReq && (
-        <div className="modal modal-open">
-          <div className="modal-box w-11/12 max-w-2xl">
-            <h3 className="font-bold text-lg">
-              预订房间 - {selectedReq.waypoint?.city || '-'} · {selectedReq.stay_date}
-            </h3>
-            <form onSubmit={handleCreateBooking} className="space-y-4 mt-4">
-              <AIFormAssist
-                formType="room_booking_upsert"
-                options={{
-                  hotels: availableHotels.map((h) => ({ id: h.id, name: h.name })),
-                  room_types: availableHotels.flatMap((h) => (h.room_types ?? []).map((rt) => ({ id: rt.id, name: rt.name }))),
-                }}
-                onApply={applyBookingAI}
-              />
-              <div className="form-control">
-                <label className="label"><span className="label-text">选择酒店</span></label>
-                <select
-                  className="select select-bordered"
-                  value={bookingForm.hotel_id}
-                  onChange={(e) => {
-                    const hotelId = Number(e.target.value) || 0
-                    setBookingForm({ ...bookingForm, hotel_id: hotelId, room_type_id: 0, price_per_night: 0 })
-                  }}
-                  required
-                >
-                  <option value="">请选择</option>
-                  {availableHotels.map((h) => (
-                    <option key={h.id} value={h.id}>{h.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              {bookingForm.hotel_id > 0 && (
-                <div className="form-control">
-                  <label className="label"><span className="label-text">房型</span></label>
-                  <select
-                    className="select select-bordered"
-                    value={bookingForm.room_type_id}
-                    onChange={(e) => {
-                      const rtId = Number(e.target.value) || 0
-                      const hotel = availableHotels.find(h => h.id === bookingForm.hotel_id)
-                      const rt = hotel?.room_types?.find((r) => r.id === rtId)
-                      setBookingForm({
-                        ...bookingForm,
-                        room_type_id: rtId,
-                        price_per_night: rt?.price || 0,
-                      })
-                    }}
-                    required
-                  >
-                    <option value="">请选择</option>
-                    {availableHotels
-                      .find(h => h.id === bookingForm.hotel_id)
-                      ?.room_types?.map((rt) => (
-                        <option key={rt.id} value={rt.id}>
-                          {rt.name} - ¥{(rt.price / 100).toFixed(2)}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="form-control">
-                  <label className="label"><span className="label-text">房间数</span></label>
-                  <input
-                    type="number"
-                    className="input input-bordered"
-                    value={bookingForm.room_count}
-                    onChange={(e) => setBookingForm({ ...bookingForm, room_count: parseInt(e.target.value) || 1 })}
-                    min={1}
-                    required
-                  />
-                </div>
-                <div className="form-control">
-                  <label className="label"><span className="label-text">每晚价格（参考可改）</span></label>
-                  <input
-                    type="number"
-                    className="input input-bordered"
-                    value={bookingForm.price_per_night}
-                    onChange={(e) => setBookingForm({ ...bookingForm, price_per_night: parseInt(e.target.value) || 0 })}
-                    min={0}
-                  />
-                </div>
-              </div>
-
-              <div className="form-control">
-                <label className="label"><span className="label-text">确认号</span></label>
-                <input
-                  type="text"
-                  className="input input-bordered"
-                  value={bookingForm.confirmation_no}
-                  onChange={(e) => setBookingForm({ ...bookingForm, confirmation_no: e.target.value })}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="form-control">
-                  <label className="label"><span className="label-text">联系人</span></label>
-                  <input
-                    type="text"
-                    className="input input-bordered"
-                    value={bookingForm.contact_person}
-                    onChange={(e) => setBookingForm({ ...bookingForm, contact_person: e.target.value })}
-                  />
-                </div>
-                <div className="form-control">
-                  <label className="label"><span className="label-text">联系电话</span></label>
-                  <input
-                    type="text"
-                    className="input input-bordered"
-                    value={bookingForm.contact_phone}
-                    onChange={(e) => setBookingForm({ ...bookingForm, contact_phone: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="form-control">
-                <label className="label"><span className="label-text">备注</span></label>
-                <textarea
-                  className="textarea textarea-bordered"
-                  value={bookingForm.remark}
-                  onChange={(e) => setBookingForm({ ...bookingForm, remark: e.target.value })}
-                />
-              </div>
-
-              <div className="modal-action">
-                <button type="button" className="btn" onClick={closeCreateBookingModal}>取消</button>
-                <button type="submit" className="btn btn-primary">确认预订</button>
-              </div>
-            </form>
-          </div>
-          <div className="modal-backdrop" onClick={closeCreateBookingModal}></div>
-        </div>
-      )}
-
-      {/* 编辑预订模态框 */}
-      {showEditBookingModal && editingReq && editingBooking && (
-        <div className="modal modal-open">
-          <div className="modal-box w-11/12 max-w-2xl">
-            <h3 className="font-bold text-lg">
-              编辑预订 - {editingReq.waypoint?.city || '-'} · {editingReq.stay_date}
-            </h3>
-            <form onSubmit={handleUpdateBooking} className="space-y-4 mt-4">
-              <AIFormAssist
-                formType="room_booking_upsert"
-                options={{
-                  hotels: availableHotels.map((h) => ({ id: h.id, name: h.name })),
-                  room_types: availableHotels.flatMap((h) => (h.room_types ?? []).map((rt) => ({ id: rt.id, name: rt.name }))),
-                }}
-                onApply={applyBookingAI}
-              />
-              <div className="form-control">
-                <label className="label"><span className="label-text">选择酒店</span></label>
-                <select
-                  className="select select-bordered"
-                  value={bookingForm.hotel_id}
-                  onChange={(e) => {
-                    const hotelId = Number(e.target.value) || 0
-                    setBookingForm({ ...bookingForm, hotel_id: hotelId, room_type_id: 0, price_per_night: 0 })
-                  }}
-                  required
-                >
-                  <option value="">请选择</option>
-                  {availableHotels.map((h) => (
-                    <option key={h.id} value={h.id}>{h.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              {bookingForm.hotel_id > 0 && (
-                <div className="form-control">
-                  <label className="label"><span className="label-text">房型</span></label>
-                  <select
-                    className="select select-bordered"
-                    value={bookingForm.room_type_id}
-                    onChange={(e) => {
-                      const rtId = Number(e.target.value) || 0
-                      const hotel = availableHotels.find(h => h.id === bookingForm.hotel_id)
-                      const rt = hotel?.room_types?.find((r) => r.id === rtId)
-                      setBookingForm({
-                        ...bookingForm,
-                        room_type_id: rtId,
-                        price_per_night: rt?.price || 0,
-                      })
-                    }}
-                    required
-                  >
-                    <option value="">请选择</option>
-                    {availableHotels
-                      .find(h => h.id === bookingForm.hotel_id)
-                      ?.room_types?.map((rt) => (
-                        <option key={rt.id} value={rt.id}>
-                          {rt.name} - ¥{(rt.price / 100).toFixed(2)}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="form-control">
-                  <label className="label"><span className="label-text">房间数</span></label>
-                  <input
-                    type="number"
-                    className="input input-bordered"
-                    value={bookingForm.room_count}
-                    onChange={(e) => setBookingForm({ ...bookingForm, room_count: parseInt(e.target.value) || 1 })}
-                    min={1}
-                    required
-                  />
-                </div>
-                <div className="form-control">
-                  <label className="label"><span className="label-text">每晚价格（参考可改）</span></label>
-                  <input
-                    type="number"
-                    className="input input-bordered"
-                    value={bookingForm.price_per_night}
-                    onChange={(e) => setBookingForm({ ...bookingForm, price_per_night: parseInt(e.target.value) || 0 })}
-                    min={0}
-                  />
-                </div>
-              </div>
-
-              <div className="form-control">
-                <label className="label"><span className="label-text">确认号</span></label>
-                <input
-                  type="text"
-                  className="input input-bordered"
-                  value={bookingForm.confirmation_no}
-                  onChange={(e) => setBookingForm({ ...bookingForm, confirmation_no: e.target.value })}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="form-control">
-                  <label className="label"><span className="label-text">联系人</span></label>
-                  <input
-                    type="text"
-                    className="input input-bordered"
-                    value={bookingForm.contact_person}
-                    onChange={(e) => setBookingForm({ ...bookingForm, contact_person: e.target.value })}
-                  />
-                </div>
-                <div className="form-control">
-                  <label className="label"><span className="label-text">联系电话</span></label>
-                  <input
-                    type="text"
-                    className="input input-bordered"
-                    value={bookingForm.contact_phone}
-                    onChange={(e) => setBookingForm({ ...bookingForm, contact_phone: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="form-control">
-                <label className="label"><span className="label-text">备注</span></label>
-                <textarea
-                  className="textarea textarea-bordered"
-                  value={bookingForm.remark}
-                  onChange={(e) => setBookingForm({ ...bookingForm, remark: e.target.value })}
-                />
-              </div>
-
-              <div className="modal-action">
-                <button type="button" className="btn" onClick={closeEditBookingModal}>取消</button>
-                <button type="submit" className="btn btn-primary">保存</button>
-              </div>
-            </form>
-          </div>
-          <div className="modal-backdrop" onClick={closeEditBookingModal}></div>
-        </div>
-      )}
 
       {showEditGroupModal && (
         <div className="modal modal-open">

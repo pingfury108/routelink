@@ -33,7 +33,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     <ConfirmContext.Provider value={{ confirm }}>
       {children}
       {state && (
-        <div className="modal modal-open z-50">
+        <div className="modal modal-open" style={{ zIndex: 9999 }}>
           <div className="modal-box max-w-sm">
             <p className="py-2">{state.message}</p>
             <div className="modal-action">

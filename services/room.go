@@ -32,6 +32,7 @@ type BookingPatch struct {
 	HotelID        *int
 	RoomTypeID     *int
 	RoomCount      *int
+	PricePerNight  *int
 	ConfirmationNo *string
 	ContactPerson  *string
 	ContactPhone   *string
@@ -393,19 +394,24 @@ func (s *RoomService) GetAvailableHotels(city string, date time.Time) ([]*Availa
 
 // CreateBooking 创建房间预订
 func (s *RoomService) CreateBooking(booking *repository.RoomBooking) error {
-	// 计算价格
+	// 计算参考价，允许前端传入手工价覆盖
 	month := int(booking.CheckInDate.Month())
-	price, err := s.hotelService.GetRoomTypePrice(booking.RoomTypeID, month)
+	suggestedPrice, err := s.hotelService.GetRoomTypePrice(booking.RoomTypeID, month)
 	if err != nil {
 		return err
 	}
 
-	booking.PricePerNight = price
+	finalPrice := suggestedPrice
+	if booking.PricePerNight > 0 {
+		finalPrice = booking.PricePerNight
+	}
+	booking.PricePerNight = finalPrice
+
 	nights := int(booking.CheckOutDate.Time.Sub(booking.CheckInDate.Time).Hours() / 24)
 	if nights < 1 {
 		nights = 1
 	}
-	booking.TotalPrice = price * booking.RoomCount * nights
+	booking.TotalPrice = finalPrice * booking.RoomCount * nights
 
 	_, err = database.Engine.Insert(booking)
 	return err
@@ -495,6 +501,13 @@ func (s *RoomService) UpdateBooking(id int, patch BookingPatch) error {
 		update.RoomCount = *patch.RoomCount
 		cols = append(cols, "room_count")
 	}
+	if patch.PricePerNight != nil {
+		if *patch.PricePerNight <= 0 {
+			return errors.New("price_per_night must be greater than 0")
+		}
+		update.PricePerNight = *patch.PricePerNight
+		cols = append(cols, "price_per_night")
+	}
 	if patch.ConfirmationNo != nil {
 		update.ConfirmationNo = *patch.ConfirmationNo
 		cols = append(cols, "confirmation_no")
@@ -521,20 +534,29 @@ func (s *RoomService) UpdateBooking(id int, patch BookingPatch) error {
 		}
 	}
 
-	// 房型/数量变化时，自动重算价格与总价
-	if patch.RoomTypeID != nil || patch.RoomCount != nil {
-		month := int(current.CheckInDate.Month())
-		price, priceErr := s.hotelService.GetRoomTypePrice(nextRoomTypeID, month)
-		if priceErr != nil {
-			return priceErr
+	// 房型变化时自动重算参考价；若前端传手工价则以手工价为准
+	// 只要房型/房间数/单价变化，均重算总价
+	if patch.RoomTypeID != nil || patch.RoomCount != nil || patch.PricePerNight != nil {
+		finalPrice := current.PricePerNight
+		if patch.PricePerNight != nil {
+			finalPrice = *patch.PricePerNight
+		} else if patch.RoomTypeID != nil {
+			month := int(current.CheckInDate.Month())
+			price, priceErr := s.hotelService.GetRoomTypePrice(nextRoomTypeID, month)
+			if priceErr != nil {
+				return priceErr
+			}
+			finalPrice = price
+			update.PricePerNight = finalPrice
+			cols = append(cols, "price_per_night")
 		}
+
 		nights := int(current.CheckOutDate.Time.Sub(current.CheckInDate.Time).Hours() / 24)
 		if nights < 1 {
 			nights = 1
 		}
-		update.PricePerNight = price
-		update.TotalPrice = price * nextRoomCount * nights
-		cols = append(cols, "price_per_night", "total_price")
+		update.TotalPrice = finalPrice * nextRoomCount * nights
+		cols = append(cols, "total_price")
 	}
 
 	if len(cols) == 0 {

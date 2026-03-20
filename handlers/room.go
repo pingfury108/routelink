@@ -131,6 +131,7 @@ func (h *RoomHandler) UpdateBooking(c *gin.Context) {
 		HotelID        *int    `json:"hotel_id"`
 		RoomTypeID     *int    `json:"room_type_id"`
 		RoomCount      *int    `json:"room_count"`
+		PricePerNight  *int    `json:"price_per_night"`
 		ConfirmationNo *string `json:"confirmation_no"`
 		ContactPerson  *string `json:"contact_person"`
 		ContactPhone   *string `json:"contact_phone"`
@@ -146,6 +147,7 @@ func (h *RoomHandler) UpdateBooking(c *gin.Context) {
 		HotelID:        req.HotelID,
 		RoomTypeID:     req.RoomTypeID,
 		RoomCount:      req.RoomCount,
+		PricePerNight:  req.PricePerNight,
 		ConfirmationNo: req.ConfirmationNo,
 		ContactPerson:  req.ContactPerson,
 		ContactPhone:   req.ContactPhone,

@@ -27,6 +27,10 @@ export function Hotels() {
 
   const [priceForm, setPriceForm] = useState({ month: 1, price: 0 })
 
+  const [showBatchRtModal, setShowBatchRtModal] = useState(false)
+  const [batchRtForm, setBatchRtForm] = useState({ ...defaultRtForm })
+  const [selectedHotelIds, setSelectedHotelIds] = useState<Set<number>>(new Set())
+
   useStrictSafeEffect(() => {
     loadHotels()
   }, [])
@@ -70,7 +74,11 @@ export function Hotels() {
       if (editingHotel) {
         await hotelsApi.update(editingHotel.id, formData)
       } else {
-        await hotelsApi.create(formData)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const hotel = await hotelsApi.create(formData) as any
+        if (hotel.id) {
+          await hotelsApi.createRoomType(hotel.id, { name: '标间', base_price: 0, capacity: 2, description: '' })
+        }
       }
       setShowModal(false)
       setEditingHotel(null)
@@ -209,20 +217,70 @@ export function Hotels() {
     }))
   }
 
+  const toggleHotelSelection = (hotelId: number) => {
+    setSelectedHotelIds((prev) => {
+      const next = new Set(prev)
+      next.has(hotelId) ? next.delete(hotelId) : next.add(hotelId)
+      return next
+    })
+  }
+
+  const toggleAllHotels = () => {
+    if (selectedHotelIds.size === hotels.length) {
+      setSelectedHotelIds(new Set())
+    } else {
+      setSelectedHotelIds(new Set(hotels.map((h) => h.id)))
+    }
+  }
+
+  const handleBatchRtSubmit = async () => {
+    if (!batchRtForm.name || selectedHotelIds.size === 0) return
+    let failedCount = 0
+    for (const hotelId of selectedHotelIds) {
+      try {
+        await hotelsApi.createRoomType(hotelId, batchRtForm)
+      } catch {
+        failedCount++
+      }
+    }
+    const successCount = selectedHotelIds.size - failedCount
+    if (failedCount === 0) {
+      toast(`成功为 ${successCount} 家酒店添加房型`, 'success')
+    } else {
+      toast(`${successCount} 成功，${failedCount} 失败`, 'info')
+    }
+    setShowBatchRtModal(false)
+    setBatchRtForm({ ...defaultRtForm })
+    setSelectedHotelIds(new Set())
+    if (showDetail) await loadRoomTypes(showDetail.id)
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
         <h1 className="text-2xl font-bold">酒店管理</h1>
-        <button
-          className="btn btn-primary w-full sm:w-auto"
-          onClick={() => {
-            setEditingHotel(null)
-            setFormData({ ...defaultFormData })
-            setShowModal(true)
-          }}
-        >
-          添加酒店
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button
+            className="btn btn-outline btn-secondary w-full sm:w-auto"
+            onClick={() => {
+              setBatchRtForm({ ...defaultRtForm })
+              setSelectedHotelIds(new Set())
+              setShowBatchRtModal(true)
+            }}
+          >
+            批量添加房型
+          </button>
+          <button
+            className="btn btn-primary w-full sm:w-auto"
+            onClick={() => {
+              setEditingHotel(null)
+              setFormData({ ...defaultFormData })
+              setShowModal(true)
+            }}
+          >
+            添加酒店
+          </button>
+        </div>
       </div>
 
       {loading ? (
@@ -508,6 +566,89 @@ export function Hotels() {
             </div>
           </div>
           <div className="modal-backdrop" onClick={() => setShowDetail(null)}></div>
+        </div>
+      )}
+
+      {/* 批量添加房型弹窗 */}
+      {showBatchRtModal && (
+        <div className="modal modal-open">
+          <div className="modal-box w-11/12 max-w-2xl">
+            <h3 className="font-bold text-lg">批量添加房型</h3>
+
+            <div className="bg-base-200 p-4 rounded-lg space-y-3 mt-4">
+              <h4 className="font-medium text-sm">房型信息</h4>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="form-control">
+                  <label className="label"><span className="label-text">房型名称 *</span></label>
+                  <input
+                    type="text"
+                    className="input input-sm input-bordered"
+                    value={batchRtForm.name}
+                    onChange={(e) => setBatchRtForm({ ...batchRtForm, name: e.target.value })}
+                    placeholder="如：标准间"
+                  />
+                </div>
+                <div className="form-control">
+                  <label className="label"><span className="label-text">基础价格(分)</span></label>
+                  <input
+                    type="number"
+                    className="input input-sm input-bordered"
+                    value={batchRtForm.base_price}
+                    onChange={(e) => setBatchRtForm({ ...batchRtForm, base_price: parseInt(e.target.value) || 0 })}
+                  />
+                </div>
+                <div className="form-control">
+                  <label className="label"><span className="label-text">容纳人数</span></label>
+                  <input
+                    type="number"
+                    className="input input-sm input-bordered"
+                    value={batchRtForm.capacity}
+                    onChange={(e) => setBatchRtForm({ ...batchRtForm, capacity: parseInt(e.target.value) || 1 })}
+                    min={1}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-2">
+              <div className="flex justify-between items-center">
+                <h4 className="font-medium text-sm">选择酒店</h4>
+                <button className="btn btn-xs btn-ghost" onClick={toggleAllHotels}>
+                  {selectedHotelIds.size === hotels.length ? '取消全选' : '全选'}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto border rounded-lg p-3">
+                {hotels.map((h) => (
+                  <label key={h.id} className="flex items-center gap-2 cursor-pointer hover:bg-base-200 p-1 rounded">
+                    <input
+                      type="checkbox"
+                      className="checkbox checkbox-sm checkbox-primary"
+                      checked={selectedHotelIds.has(h.id)}
+                      onChange={() => toggleHotelSelection(h.id)}
+                    />
+                    <span className="text-sm">{h.city} · {h.name}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="modal-action">
+              <button
+                className="btn"
+                onClick={() => setShowBatchRtModal(false)}
+              >
+                取消
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={handleBatchRtSubmit}
+                disabled={!batchRtForm.name || selectedHotelIds.size === 0}
+              >
+                批量添加（{selectedHotelIds.size} 家）
+              </button>
+            </div>
+          </div>
+          <div className="modal-backdrop" onClick={() => setShowBatchRtModal(false)}></div>
         </div>
       )}
     </div>

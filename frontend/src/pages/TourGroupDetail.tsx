@@ -308,6 +308,7 @@ export function TourGroupDetail() {
         hotel_id: bookingForm.hotel_id,
         room_type_id: bookingForm.room_type_id,
         room_count: bookingForm.room_count,
+        price_per_night: bookingForm.price_per_night,
         confirmation_no: bookingForm.confirmation_no,
         contact_person: bookingForm.contact_person,
         contact_phone: bookingForm.contact_phone,
@@ -409,6 +410,7 @@ export function TourGroupDetail() {
       ...(typeof values.hotel_id === 'number' ? { hotel_id: values.hotel_id } : {}),
       ...(typeof values.room_type_id === 'number' ? { room_type_id: values.room_type_id } : {}),
       ...(typeof values.room_count === 'number' ? { room_count: values.room_count } : {}),
+      ...(typeof values.price_per_night === 'number' ? { price_per_night: values.price_per_night } : {}),
       ...(typeof values.confirmation_no === 'string' ? { confirmation_no: values.confirmation_no } : {}),
       ...(typeof values.contact_person === 'string' ? { contact_person: values.contact_person } : {}),
       ...(typeof values.contact_phone === 'string' ? { contact_phone: values.contact_phone } : {}),
@@ -879,7 +881,7 @@ export function TourGroupDetail() {
                     onChange={(e) => {
                       const rtId = Number(e.target.value) || 0
                       const hotel = availableHotels.find(h => h.id === bookingForm.hotel_id)
-                      const rt = hotel?.room_types.find((r) => r.id === rtId)
+                      const rt = hotel?.room_types?.find((r) => r.id === rtId)
                       setBookingForm({
                         ...bookingForm,
                         room_type_id: rtId,
@@ -913,12 +915,13 @@ export function TourGroupDetail() {
                   />
                 </div>
                 <div className="form-control">
-                  <label className="label"><span className="label-text">每晚价格(自动计算)</span></label>
+                  <label className="label"><span className="label-text">每晚价格（参考可改）</span></label>
                   <input
                     type="number"
                     className="input input-bordered"
                     value={bookingForm.price_per_night}
-                    readOnly
+                    onChange={(e) => setBookingForm({ ...bookingForm, price_per_night: parseInt(e.target.value) || 0 })}
+                    min={0}
                   />
                 </div>
               </div>
@@ -1016,7 +1019,7 @@ export function TourGroupDetail() {
                     onChange={(e) => {
                       const rtId = Number(e.target.value) || 0
                       const hotel = availableHotels.find(h => h.id === bookingForm.hotel_id)
-                      const rt = hotel?.room_types.find((r) => r.id === rtId)
+                      const rt = hotel?.room_types?.find((r) => r.id === rtId)
                       setBookingForm({
                         ...bookingForm,
                         room_type_id: rtId,
@@ -1050,12 +1053,13 @@ export function TourGroupDetail() {
                   />
                 </div>
                 <div className="form-control">
-                  <label className="label"><span className="label-text">每晚价格(自动计算)</span></label>
+                  <label className="label"><span className="label-text">每晚价格（参考可改）</span></label>
                   <input
                     type="number"
                     className="input input-bordered"
                     value={bookingForm.price_per_night}
-                    readOnly
+                    onChange={(e) => setBookingForm({ ...bookingForm, price_per_night: parseInt(e.target.value) || 0 })}
+                    min={0}
                   />
                 </div>
               </div>

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/gin-gonic/gin"
@@ -243,7 +244,7 @@ func runServer(c *cli.Context) error {
 		return err
 	}
 	fileServer := http.FileServer(http.FS(uiDistFS))
-	r.GET("/", func(c *gin.Context) {
+	serveIndex := func(c *gin.Context) {
 		c.Header("Content-Type", "text/html; charset=utf-8")
 		data, err := uiFS.ReadFile("frontend/dist/index.html")
 		if err != nil {
@@ -251,8 +252,31 @@ func runServer(c *cli.Context) error {
 			return
 		}
 		c.Data(http.StatusOK, "text/html; charset=utf-8", data)
+	}
+	r.GET("/", serveIndex)
+	r.NoRoute(func(c *gin.Context) {
+		path := c.Request.URL.Path
+		if strings.HasPrefix(path, "/api/") {
+			c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+			return
+		}
+
+		if c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead {
+			c.Status(http.StatusNotFound)
+			return
+		}
+
+		cleanPath := strings.TrimPrefix(path, "/")
+		if cleanPath != "" {
+			if f, err := uiDistFS.Open(cleanPath); err == nil {
+				_ = f.Close()
+				fileServer.ServeHTTP(c.Writer, c.Request)
+				return
+			}
+		}
+
+		serveIndex(c)
 	})
-	r.NoRoute(gin.WrapH(fileServer))
 
 	// 启动服务
 	host := c.String("host")

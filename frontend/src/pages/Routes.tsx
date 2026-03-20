@@ -3,6 +3,7 @@ import { routesApi, type Route, type Waypoint } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
+import { AIFormAssist } from '../components/AIFormAssist'
 
 export function RoutesPage() {
   const { toast } = useToast()
@@ -170,6 +171,40 @@ export function RoutesPage() {
     setFormData({ ...formData, waypoints: newWaypoints })
   }
 
+  const applyRouteAIForm = (values: Record<string, unknown>) => {
+    setFormData((prev) => {
+      const next = {
+        ...prev,
+        ...(typeof values.name === 'string' ? { name: values.name } : {}),
+        ...(typeof values.description === 'string' ? { description: values.description } : {}),
+        ...(typeof values.status === 'string' ? { status: values.status } : {}),
+      }
+
+      if (Array.isArray(values.waypoints)) {
+        const parsed = values.waypoints
+          .map((item, idx) => {
+            if (!item || typeof item !== 'object') return null
+            const wp = item as Record<string, unknown>
+            const city = typeof wp.city === 'string' ? wp.city.trim() : ''
+            const dayNum = typeof wp.day_num === 'number' ? Math.trunc(wp.day_num) : Number(wp.day_num || 0)
+            const nights = typeof wp.nights === 'number' ? Math.trunc(wp.nights) : Number(wp.nights || 0)
+            if (!city || !dayNum || !nights) return null
+            return {
+              city,
+              day_num: dayNum,
+              nights,
+              sort_order: typeof wp.sort_order === 'number' ? Math.trunc(wp.sort_order) : idx,
+            } as Waypoint
+          })
+          .filter((v): v is Waypoint => !!v)
+        if (parsed.length > 0) {
+          return { ...next, waypoints: parsed }
+        }
+      }
+      return next
+    })
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
@@ -253,6 +288,10 @@ export function RoutesPage() {
           <div className="modal-box w-11/12 max-w-2xl">
             <h3 className="font-bold text-lg">{editingRoute ? '编辑路线' : '添加路线'}</h3>
             <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+              <AIFormAssist
+                formType="route_upsert"
+                onApply={applyRouteAIForm}
+              />
               <div className="form-control">
                 <label className="label"><span className="label-text">路线名称 *</span></label>
                 <input

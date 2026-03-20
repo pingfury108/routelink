@@ -4,6 +4,7 @@ import { tourGroupsApi, routesApi, coordinatorsApi, type TourGroup, type Route, 
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
+import { AIFormAssist } from '../components/AIFormAssist'
 
 export function TourGroups() {
   const { toast } = useToast()
@@ -102,6 +103,22 @@ export function TourGroups() {
     }
   }
 
+  const applyGroupAIForm = (values: Record<string, unknown>) => {
+    setFormData((prev) => ({
+      ...prev,
+      ...(typeof values.group_code === 'string' ? { group_code: values.group_code } : {}),
+      ...(typeof values.route_id === 'number' ? { route_id: values.route_id } : {}),
+      ...(typeof values.coordinator_id === 'number' ? { coordinator_id: values.coordinator_id } : {}),
+      ...(typeof values.start_date === 'string' ? { start_date: values.start_date } : {}),
+      ...(typeof values.driver_name === 'string' ? { driver_name: values.driver_name } : {}),
+      ...(typeof values.driver_phone === 'string' ? { driver_phone: values.driver_phone } : {}),
+      ...(typeof values.guide_name === 'string' ? { guide_name: values.guide_name } : {}),
+      ...(typeof values.guide_phone === 'string' ? { guide_phone: values.guide_phone } : {}),
+      ...(typeof values.people_count === 'number' ? { people_count: values.people_count } : {}),
+      ...(typeof values.remark === 'string' ? { remark: values.remark } : {}),
+    }))
+  }
+
   const getStatusBadge = (status: string) => {
     const map: Record<string, string> = {
       planned: 'badge-ghost',
@@ -196,6 +213,14 @@ export function TourGroups() {
           <div className="modal-box w-11/12 max-w-2xl">
             <h3 className="font-bold text-lg">添加旅行团</h3>
             <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+              <AIFormAssist
+                formType="tour_group_create"
+                options={{
+                  routes: routes.map((r) => ({ id: r.id, name: r.name })),
+                  coordinators: coordinators.map((c) => ({ id: c.id, name: c.name })),
+                }}
+                onApply={applyGroupAIForm}
+              />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">团号 *</span></label>

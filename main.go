@@ -135,6 +135,13 @@ func runServer(c *cli.Context) error {
 	coordinatorService := services.NewCoordinatorService()
 	tourGroupService := services.NewTourGroupService()
 	roomService := services.NewRoomService()
+	aiFormAssistService := services.NewAIFormAssistServiceFromEnv()
+	aiCfg := aiFormAssistService.Config()
+	slog.Info("AI form assist config",
+		"base_url", aiCfg.BaseURL,
+		"model", aiCfg.Model,
+		"has_key", aiCfg.HasKey,
+	)
 
 	authHandler := handlers.NewAuthHandler(authService)
 	hotelHandler := handlers.NewHotelHandler(hotelService)
@@ -142,6 +149,7 @@ func runServer(c *cli.Context) error {
 	coordinatorHandler := handlers.NewCoordinatorHandler(coordinatorService)
 	tourGroupHandler := handlers.NewTourGroupHandler(tourGroupService)
 	roomHandler := handlers.NewRoomHandler(roomService)
+	aiFormAssistHandler := handlers.NewAIFormAssistHandler(aiFormAssistService)
 
 	// 设置路由
 	r := gin.New()
@@ -219,6 +227,13 @@ func runServer(c *cli.Context) error {
 			rooms.GET("/bookings/:id", roomHandler.GetBooking)
 			rooms.PUT("/bookings/:id", roomHandler.UpdateBooking)
 			rooms.DELETE("/bookings/:id", roomHandler.CancelBooking)
+		}
+
+		// AI 表单辅助
+		ai := api.Group("/ai")
+		ai.Use(middleware.AuthMiddleware(authService))
+		{
+			ai.POST("/form-assist/parse", aiFormAssistHandler.Parse)
 		}
 	}
 

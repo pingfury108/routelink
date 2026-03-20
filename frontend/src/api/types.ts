@@ -156,3 +156,28 @@ export interface DailyGroupRoomStatus {
     bookings: RoomBooking[]
   }>
 }
+
+export interface FormAssistOption {
+  id: number
+  name: string
+}
+
+export interface FormAssistContext {
+  locale?: string
+  timezone?: string
+  options?: Record<string, FormAssistOption[]>
+  extra?: Record<string, unknown>
+}
+
+export interface FormAssistParseRequest {
+  form_type: string
+  text: string
+  context?: FormAssistContext
+}
+
+export interface FormAssistParseResponse {
+  values: Record<string, unknown>
+  missing_fields: string[]
+  confidence: number
+  warnings: string[]
+}

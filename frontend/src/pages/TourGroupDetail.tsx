@@ -4,6 +4,7 @@ import { tourGroupsApi, roomsApi, coordinatorsApi, type AvailableHotel, type Roo
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
+import { AIFormAssist } from '../components/AIFormAssist'
 
 export function TourGroupDetail() {
   const { toast } = useToast()
@@ -377,6 +378,44 @@ export function TourGroupDetail() {
     }
   }
 
+  const applyGroupEditAI = (values: Record<string, unknown>) => {
+    setGroupForm((prev) => ({
+      ...prev,
+      ...(typeof values.group_code === 'string' ? { group_code: values.group_code } : {}),
+      ...(typeof values.coordinator_id === 'number' ? { coordinator_id: values.coordinator_id } : {}),
+      ...(typeof values.driver_name === 'string' ? { driver_name: values.driver_name } : {}),
+      ...(typeof values.driver_phone === 'string' ? { driver_phone: values.driver_phone } : {}),
+      ...(typeof values.guide_name === 'string' ? { guide_name: values.guide_name } : {}),
+      ...(typeof values.guide_phone === 'string' ? { guide_phone: values.guide_phone } : {}),
+      ...(typeof values.people_count === 'number' ? { people_count: values.people_count } : {}),
+      ...(typeof values.remark === 'string' ? { remark: values.remark } : {}),
+    }))
+  }
+
+  const applyRequirementAI = (reqId: number, values: Record<string, unknown>) => {
+    const patch: { room_type_need?: string; room_count?: number; remark?: string } = {}
+    if (typeof values.room_type_need === 'string') patch.room_type_need = values.room_type_need
+    if (typeof values.room_count === 'number') patch.room_count = values.room_count
+    if (typeof values.remark === 'string') patch.remark = values.remark
+    if (Object.keys(patch).length === 0) return
+
+    setRequirements((prev) => prev.map((r) => (r.id === reqId ? { ...r, ...patch } : r)))
+    handleUpdateRequirement(reqId, patch)
+  }
+
+  const applyBookingAI = (values: Record<string, unknown>) => {
+    setBookingForm((prev) => ({
+      ...prev,
+      ...(typeof values.hotel_id === 'number' ? { hotel_id: values.hotel_id } : {}),
+      ...(typeof values.room_type_id === 'number' ? { room_type_id: values.room_type_id } : {}),
+      ...(typeof values.room_count === 'number' ? { room_count: values.room_count } : {}),
+      ...(typeof values.confirmation_no === 'string' ? { confirmation_no: values.confirmation_no } : {}),
+      ...(typeof values.contact_person === 'string' ? { contact_person: values.contact_person } : {}),
+      ...(typeof values.contact_phone === 'string' ? { contact_phone: values.contact_phone } : {}),
+      ...(typeof values.remark === 'string' ? { remark: values.remark } : {}),
+    }))
+  }
+
   const getStatusBadge = (status: string) => {
     const map: Record<string, string> = {
       pending: 'badge-warning',
@@ -675,12 +714,18 @@ export function TourGroupDetail() {
                         />
                       </td>
                       <td>
-                        <button
-                          className="btn btn-sm btn-primary"
-                          onClick={() => openBookingModal(req)}
-                        >
-                          预订
-                        </button>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            className="btn btn-sm btn-primary"
+                            onClick={() => openBookingModal(req)}
+                          >
+                            预订
+                          </button>
+                          <AIFormAssist
+                            formType="room_requirement_update"
+                            onApply={(values) => applyRequirementAI(req.id, values)}
+                          />
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -799,6 +844,14 @@ export function TourGroupDetail() {
               预订房间 - {selectedReq.waypoint?.city || '-'} · {selectedReq.stay_date}
             </h3>
             <form onSubmit={handleCreateBooking} className="space-y-4 mt-4">
+              <AIFormAssist
+                formType="room_booking_upsert"
+                options={{
+                  hotels: availableHotels.map((h) => ({ id: h.id, name: h.name })),
+                  room_types: availableHotels.flatMap((h) => h.room_types.map((rt) => ({ id: rt.id, name: rt.name }))),
+                }}
+                onApply={applyBookingAI}
+              />
               <div className="form-control">
                 <label className="label"><span className="label-text">选择酒店</span></label>
                 <select
@@ -928,6 +981,14 @@ export function TourGroupDetail() {
               编辑预订 - {editingReq.waypoint?.city || '-'} · {editingReq.stay_date}
             </h3>
             <form onSubmit={handleUpdateBooking} className="space-y-4 mt-4">
+              <AIFormAssist
+                formType="room_booking_upsert"
+                options={{
+                  hotels: availableHotels.map((h) => ({ id: h.id, name: h.name })),
+                  room_types: availableHotels.flatMap((h) => h.room_types.map((rt) => ({ id: rt.id, name: rt.name }))),
+                }}
+                onApply={applyBookingAI}
+              />
               <div className="form-control">
                 <label className="label"><span className="label-text">选择酒店</span></label>
                 <select
@@ -1054,6 +1115,13 @@ export function TourGroupDetail() {
           <div className="modal-box w-11/12 max-w-2xl">
             <h3 className="font-bold text-lg">编辑团队信息</h3>
             <form onSubmit={handleUpdateGroupInfo} className="space-y-4 mt-4">
+              <AIFormAssist
+                formType="tour_group_update"
+                options={{
+                  coordinators: coordinators.map((c) => ({ id: c.id, name: c.name })),
+                }}
+                onApply={applyGroupEditAI}
+              />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">团号 *</span></label>

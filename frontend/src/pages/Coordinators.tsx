@@ -3,6 +3,7 @@ import { coordinatorsApi, type Coordinator } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
+import { AIFormAssist } from '../components/AIFormAssist'
 
 export function Coordinators() {
   const { toast } = useToast()
@@ -85,6 +86,15 @@ export function Coordinators() {
     }
   }
 
+  const applyAIForm = (values: Record<string, unknown>) => {
+    setFormData((prev) => ({
+      ...prev,
+      ...(typeof values.name === 'string' ? { name: values.name } : {}),
+      ...(typeof values.phone === 'string' ? { phone: values.phone } : {}),
+      ...(typeof values.status === 'string' ? { status: values.status as 'active' | 'inactive' } : {}),
+    }))
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
@@ -146,6 +156,10 @@ export function Coordinators() {
           <div className="modal-box w-11/12 max-w-md">
             <h3 className="font-bold text-lg">{editing ? '编辑计调' : '添加计调'}</h3>
             <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+              <AIFormAssist
+                formType="coordinator_upsert"
+                onApply={applyAIForm}
+              />
               <div className="form-control">
                 <label className="label"><span className="label-text">姓名 *</span></label>
                 <input

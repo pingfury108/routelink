@@ -3,6 +3,7 @@ import { hotelsApi, type Hotel, type RoomType, type SeasonalPrice } from '../api
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
+import { AIFormAssist } from '../components/AIFormAssist'
 
 const defaultFormData = { name: '', city: '', address: '', contact_name: '', contact_phone: '', status: 'active' }
 const defaultRtForm = { name: '', base_price: 0, capacity: 2, description: '' }
@@ -178,6 +179,36 @@ export function Hotels() {
     setFormData({ ...defaultFormData })
   }
 
+  const applyHotelAIForm = (values: Record<string, unknown>) => {
+    setFormData((prev) => ({
+      ...prev,
+      ...(typeof values.name === 'string' ? { name: values.name } : {}),
+      ...(typeof values.city === 'string' ? { city: values.city } : {}),
+      ...(typeof values.address === 'string' ? { address: values.address } : {}),
+      ...(typeof values.contact_name === 'string' ? { contact_name: values.contact_name } : {}),
+      ...(typeof values.contact_phone === 'string' ? { contact_phone: values.contact_phone } : {}),
+      ...(typeof values.status === 'string' ? { status: values.status } : {}),
+    }))
+  }
+
+  const applyRoomTypeAIForm = (values: Record<string, unknown>) => {
+    setRtForm((prev) => ({
+      ...prev,
+      ...(typeof values.name === 'string' ? { name: values.name } : {}),
+      ...(typeof values.base_price === 'number' ? { base_price: values.base_price } : {}),
+      ...(typeof values.capacity === 'number' ? { capacity: values.capacity } : {}),
+      ...(typeof values.description === 'string' ? { description: values.description } : {}),
+    }))
+  }
+
+  const applySeasonalPriceAIForm = (values: Record<string, unknown>) => {
+    setPriceForm((prev) => ({
+      ...prev,
+      ...(typeof values.month === 'number' ? { month: values.month } : {}),
+      ...(typeof values.price === 'number' ? { price: values.price } : {}),
+    }))
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
@@ -249,6 +280,10 @@ export function Hotels() {
           <div className="modal-box w-11/12 max-w-2xl">
             <h3 className="font-bold text-lg">{editingHotel ? '编辑酒店' : '添加酒店'}</h3>
             <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+              <AIFormAssist
+                formType={editingHotel ? 'hotel_update' : 'hotel_create'}
+                onApply={applyHotelAIForm}
+              />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="form-control">
                   <label className="label"><span className="label-text">酒店名称 *</span></label>
@@ -376,6 +411,10 @@ export function Hotels() {
               {showRtForm ? (
                 <div className="bg-base-200 p-4 rounded-lg space-y-3">
                   <h4 className="font-medium">{editingRoomType ? '编辑房型' : '添加房型'}</h4>
+                  <AIFormAssist
+                    formType="room_type_upsert"
+                    onApply={applyRoomTypeAIForm}
+                  />
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div className="form-control">
                       <label className="label"><span className="label-text">房型名称 *</span></label>
@@ -426,6 +465,10 @@ export function Hotels() {
                   <h4 className="font-medium mb-2">
                     季节价格 - {roomTypes.find(r => r.id === selectedRoomTypeId)?.name}
                   </h4>
+                  <AIFormAssist
+                    formType="seasonal_price_set"
+                    onApply={applySeasonalPriceAIForm}
+                  />
                   <div className="flex flex-col sm:flex-row gap-2 mb-4">
                     <select
                       className="select select-sm select-bordered"

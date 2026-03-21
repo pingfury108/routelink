@@ -628,3 +628,92 @@ func (s *RoomService) ListBookings(hotelID, groupID int, date *time.Time) ([]*re
 	err := session.Desc("created_at").Find(&bookings)
 	return bookings, err
 }
+
+// ListBookingsByDateRange 按入住日期范围查预订，并加载关联信息
+func (s *RoomService) ListBookingsByDateRange(startDate, endDate string) ([]*repository.RoomBooking, error) {
+	var bookings []*repository.RoomBooking
+	err := database.Engine.
+		Where("substr(check_in_date,1,10) <= ? AND substr(check_out_date,1,10) > ?", endDate, startDate).
+		Asc("check_in_date").
+		Find(&bookings)
+	if err != nil {
+		return nil, err
+	}
+	if len(bookings) == 0 {
+		return bookings, nil
+	}
+
+	// 加载酒店、房型
+	hotelIDs := make([]int, 0)
+	roomTypeIDs := make([]int, 0)
+	reqIDs := make([]int, 0)
+	seen := map[string]map[int]bool{"h": {}, "rt": {}, "rr": {}}
+	for _, b := range bookings {
+		if !seen["h"][b.HotelID] {
+			hotelIDs = append(hotelIDs, b.HotelID)
+			seen["h"][b.HotelID] = true
+		}
+		if !seen["rt"][b.RoomTypeID] {
+			roomTypeIDs = append(roomTypeIDs, b.RoomTypeID)
+			seen["rt"][b.RoomTypeID] = true
+		}
+		if !seen["rr"][b.RoomRequirementID] {
+			reqIDs = append(reqIDs, b.RoomRequirementID)
+			seen["rr"][b.RoomRequirementID] = true
+		}
+	}
+
+	hotelMap := map[int]*repository.Hotel{}
+	if len(hotelIDs) > 0 {
+		var hotels []*repository.Hotel
+		if err := database.Engine.In("id", hotelIDs).Find(&hotels); err == nil {
+			for _, h := range hotels {
+				hotelMap[h.ID] = h
+			}
+		}
+	}
+
+	rtMap := map[int]*repository.RoomType{}
+	if len(roomTypeIDs) > 0 {
+		var rts []*repository.RoomType
+		if err := database.Engine.In("id", roomTypeIDs).Find(&rts); err == nil {
+			for _, rt := range rts {
+				rtMap[rt.ID] = rt
+			}
+		}
+	}
+
+	// 加载 room_requirements → tour_groups
+	groupCodeMap := map[int]string{} // req_id → group_code
+	if len(reqIDs) > 0 {
+		var reqs []*repository.RoomRequirement
+		if err := database.Engine.In("id", reqIDs).Find(&reqs); err == nil {
+			groupIDs := make([]int, 0)
+			reqGroupMap := map[int]int{} // req_id → group_id
+			for _, r := range reqs {
+				reqGroupMap[r.ID] = r.TourGroupID
+				groupIDs = append(groupIDs, r.TourGroupID)
+			}
+			var groups []*repository.TourGroup
+			if err := database.Engine.In("id", groupIDs).Find(&groups); err == nil {
+				gMap := map[int]string{}
+				for _, g := range groups {
+					gMap[g.ID] = g.GroupCode
+				}
+				for reqID, gID := range reqGroupMap {
+					groupCodeMap[reqID] = gMap[gID]
+				}
+			}
+		}
+	}
+
+	for _, b := range bookings {
+		b.Hotel = hotelMap[b.HotelID]
+		b.RoomType = rtMap[b.RoomTypeID]
+		if code, ok := groupCodeMap[b.RoomRequirementID]; ok {
+			b.RoomRequirement = &repository.RoomRequirement{}
+			b.RoomRequirement.TourGroup = &repository.TourGroup{GroupCode: code}
+		}
+	}
+	return bookings, nil
+}

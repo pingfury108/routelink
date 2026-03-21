@@ -105,6 +105,7 @@ export interface RoomBooking {
   remark?: string
   hotel?: Hotel
   room_type?: RoomType
+  room_requirement?: { tour_group?: { group_code: string } }
 }
 
 // 统计

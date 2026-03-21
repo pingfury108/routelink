@@ -31,6 +31,12 @@ export const roomsApi = {
   listBookings: (params?: { hotel_id?: number; group_id?: number; date?: string }) =>
     api.get<{ data: RoomBooking[] }>('/rooms/bookings', params as Record<string, string>),
 
+  listBookingsByDateRange: async (startDate: string, endDate: string): Promise<RoomBooking[]> => {
+    const res = await api.get<{ data: RoomBooking[] }>('/rooms/bookings-by-date', { start_date: startDate, end_date: endDate })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return ((res as any).data ?? []) as RoomBooking[]
+  },
+
   getBooking: (id: number) =>
     api.get<RoomBooking>(`/rooms/bookings/${id}`),
 

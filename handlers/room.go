@@ -180,6 +180,22 @@ func (h *RoomHandler) CancelBooking(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "cancelled"})
 }
 
+// ListBookingsByDateRange 按日期范围获取预订列表（含关联信息）
+func (h *RoomHandler) ListBookingsByDateRange(c *gin.Context) {
+	startDate := c.Query("start_date")
+	endDate := c.Query("end_date")
+	if startDate == "" || endDate == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "start_date and end_date are required"})
+		return
+	}
+	bookings, err := h.service.ListBookingsByDateRange(startDate, endDate)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": bookings})
+}
+
 // ListBookings 获取预订列表
 func (h *RoomHandler) ListBookings(c *gin.Context) {
 	hotelID, _ := strconv.Atoi(c.Query("hotel_id"))

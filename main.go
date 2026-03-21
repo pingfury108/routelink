@@ -222,6 +222,7 @@ func runServer(c *cli.Context) error {
 			rooms.GET("/calendar-groups", roomHandler.GetCalendarGroups)
 			rooms.GET("/available-hotels", roomHandler.GetAvailableHotels)
 			rooms.GET("/bookings", roomHandler.ListBookings)
+			rooms.GET("/bookings-by-date", roomHandler.ListBookingsByDateRange)
 			rooms.POST("/bookings", roomHandler.CreateBooking)
 			rooms.GET("/bookings/:id", roomHandler.GetBooking)
 			rooms.PUT("/bookings/:id", roomHandler.UpdateBooking)

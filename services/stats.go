@@ -54,8 +54,6 @@ WITH filtered_bookings AS (
 	JOIN tour_groups tg ON tg.id = rr.tour_group_id
 	WHERE substr(rb.check_in_date,1,10) <= ?
 		AND substr(rb.check_out_date,1,10) > ?
-		AND rb.status != 'cancelled'
-		AND tg.status != 'cancelled'
 )
 `
 	args := []interface{}{q.EndDate, q.StartDate, q.EndDate, q.StartDate}

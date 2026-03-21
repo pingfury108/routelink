@@ -236,10 +236,7 @@ export function RoomSchedule() {
                           </thead>
                           <tbody>
                             {group.requirements.map((req) => {
-                              const bookedRooms = (req.bookings || []).reduce((sum, booking) => {
-                                if (booking.status === 'cancelled') return sum
-                                return sum + booking.room_count
-                              }, 0)
+                              const bookedRooms = (req.bookings || []).reduce((sum, booking) => sum + booking.room_count, 0)
                               const pendingRooms = Math.max(0, req.room_count - bookedRooms)
 
                               return (
@@ -253,7 +250,6 @@ export function RoomSchedule() {
                                     {(req.bookings || []).length === 0
                                       ? '-'
                                       : req.bookings
-                                        .filter((booking) => booking.status !== 'cancelled')
                                         .map((booking) => {
                                           const roomType = booking.room_type?.name || '房型'
                                           const hotelName = booking.hotel?.name || `酒店#${booking.hotel_id}`

@@ -133,7 +133,6 @@ func (h *RoomHandler) UpdateBooking(c *gin.Context) {
 		RoomCount     *int    `json:"room_count"`
 		PricePerNight *int    `json:"price_per_night"`
 		Remark        *string `json:"remark"`
-		Status        *string `json:"status"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -146,7 +145,6 @@ func (h *RoomHandler) UpdateBooking(c *gin.Context) {
 		RoomCount:     req.RoomCount,
 		PricePerNight: req.PricePerNight,
 		Remark:        req.Remark,
-		Status:        req.Status,
 	}); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

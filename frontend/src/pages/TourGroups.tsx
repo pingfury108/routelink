@@ -59,7 +59,7 @@ export function TourGroups() {
 
   const loadCoordinators = async () => {
     try {
-      const res = await coordinatorsApi.list('active')
+      const res = await coordinatorsApi.list()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       setCoordinators((res as any).data || [])
     } catch (err) {

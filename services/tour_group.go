@@ -279,9 +279,7 @@ func (s *TourGroupService) GetRoomRequirements(groupID int) ([]*repository.RoomR
 			// 统计已预订数量
 			bookedCount := 0
 			for _, b := range bookings {
-				if b.Status != "cancelled" {
-					bookedCount += b.RoomCount
-				}
+				bookedCount += b.RoomCount
 			}
 			// 更新状态
 			if bookedCount >= req.RoomCount && req.RoomCount > 0 {

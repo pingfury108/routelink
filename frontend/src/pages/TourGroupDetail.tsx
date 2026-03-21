@@ -26,6 +26,9 @@ export function TourGroupDetail() {
   const [availableHotelsByReq, setAvailableHotelsByReq] = useState<Record<number, AvailableHotel[]>>({})
   const [savingBookingReqId, setSavingBookingReqId] = useState<number | null>(null)
   const [expandedReqIds, setExpandedReqIds] = useState<Record<number, boolean>>({})
+  const [editingBookingId, setEditingBookingId] = useState<number | null>(null)
+  const [editingBookingDraft, setEditingBookingDraft] = useState<{ room_count: number; price_per_night: number; remark: string }>({ room_count: 1, price_per_night: 0, remark: '' })
+  const [reqDrafts, setReqDrafts] = useState<Record<number, { room_count: number; remark: string }>>({})
   const [loading, setLoading] = useState(true)
   const [showEditGroupModal, setShowEditGroupModal] = useState(false)
   const [showHotelNotice, setShowHotelNotice] = useState(false)
@@ -44,11 +47,8 @@ export function TourGroupDetail() {
   })
 
   const roomSummaryBase = requirements.reduce((acc, req) => {
-    const need = req.room_count || 0
-    const booked = (req.bookings || []).reduce((sum, b) => {
-      if (b.status === 'cancelled') return sum
-      return sum + b.room_count
-    }, 0)
+    const booked = (req.bookings || []).reduce((sum, b) => sum + b.room_count, 0)
+    const need = Math.max(req.room_count || 0, booked)
     acc.need += need
     acc.booked += booked
     return acc
@@ -86,6 +86,11 @@ export function TourGroupDetail() {
         bookingInit[item.id] = toDraft(item)
       })
       setBookingDrafts(bookingInit)
+      const reqDraftInit: Record<number, { room_count: number; remark: string }> = {}
+      list.forEach((item) => {
+        reqDraftInit[item.id] = { room_count: item.room_count, remark: item.remark || '' }
+      })
+      setReqDrafts(reqDraftInit)
       await loadAvailableHotelsForRequirements(list)
     } catch (err) {
       console.error('Failed to load requirements:', err)
@@ -96,7 +101,7 @@ export function TourGroupDetail() {
 
   const loadCoordinators = async () => {
     try {
-      const res = await coordinatorsApi.list('active')
+      const res = await coordinatorsApi.list()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       setCoordinators((res as any).data || [])
     } catch (err) {
@@ -192,7 +197,6 @@ export function TourGroupDetail() {
         price_per_night: draft.price_per_night,
         check_in_date: req.stay_date,
         check_out_date: getCheckOutDate(req),
-        status: 'confirmed',
       })
       await loadRequirements()
       updateBookingDraft(req.id, toDraft(req))
@@ -213,6 +217,37 @@ export function TourGroupDetail() {
       toast('预订已取消', 'success')
     } catch (err) {
       toast('取消预订失败', 'error')
+    } finally {
+      setSavingBookingReqId(null)
+    }
+  }
+
+  const handleBlurReq = async (reqId: number) => {
+    const draft = reqDrafts[reqId]
+    if (!draft) return
+    const original = requirements.find((r) => r.id === reqId)
+    if (original && original.room_count === draft.room_count && (original.remark || '') === draft.remark) return
+    try {
+      await tourGroupsApi.updateRoomRequirement(reqId, { room_count: draft.room_count, remark: draft.remark })
+      await loadRequirements()
+    } catch {
+      toast('更新需求失败', 'error')
+    }
+  }
+
+  const handleSaveEditBooking = async (reqId: number, bookingId: number) => {
+    setSavingBookingReqId(reqId)
+    try {
+      await roomsApi.updateBooking(bookingId, {
+        room_count: editingBookingDraft.room_count,
+        price_per_night: editingBookingDraft.price_per_night,
+        remark: editingBookingDraft.remark,
+      })
+      setEditingBookingId(null)
+      await loadRequirements()
+      toast('预订已更新', 'success')
+    } catch (err) {
+      toast('更新预订失败', 'error')
     } finally {
       setSavingBookingReqId(null)
     }
@@ -310,7 +345,6 @@ export function TourGroupDetail() {
     const hotelMap = new Map<number, HotelBlock>()
     requirements.forEach((req) => {
       (req.bookings || []).forEach((booking) => {
-        if (booking.status === 'cancelled') return
         const hotelId = booking.hotel_id
         const hotelName = booking.hotel?.name || `酒店#${hotelId}`
         const roomTypeName = booking.room_type?.name || '房型待补充'
@@ -383,7 +417,6 @@ export function TourGroupDetail() {
 
   const bookedHotels = Array.from(
     requirements.flatMap((req) => (req.bookings || [])
-      .filter((b) => b.status !== 'cancelled')
       .map((b) => ({ id: b.hotel_id, name: b.hotel?.name || `酒店#${b.hotel_id}` })))
       .reduce((map, item) => map.set(item.id, item), new Map<number, { id: number; name: string }>())
       .values()
@@ -473,18 +506,25 @@ export function TourGroupDetail() {
           <div className="space-y-6">
             {/* 房间需求表格 */}
             <div className="overflow-x-auto">
-              <table className="table">
+              <table className="table w-full">
+                <colgroup>
+                  <col /><col /><col className="w-14" /><col className="w-16" /><col />
+                  <col /><col /><col className="w-16" /><col className="w-20" />
+                  <col className="w-36" />
+                </colgroup>
                 <thead>
                   <tr>
                     <th>城市</th>
                     <th>入住日期</th>
                     <th>晚数</th>
+                    <th>需求间数</th>
+                    <th>备注</th>
                     <th>状态</th>
                     <th>酒店</th>
                     <th>房型</th>
                     <th>预订间数</th>
                     <th>价格/晚</th>
-                    <th>操作</th>
+                    <th className="!text-center">操作</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -493,18 +533,38 @@ export function TourGroupDetail() {
                     const draft = bookingDrafts[req.id] || toDraft(req)
                     const selectedHotel = rowHotels.find((h) => h.id === draft.hotel_id)
                     const rowRoomTypes = selectedHotel?.room_types || []
-                    const activeBookings = (req.bookings || []).filter((b) => b.status !== 'cancelled')
+                    const activeBookings = req.bookings || []
                     const isExpanded = !!expandedReqIds[req.id]
                     return (
                       <Fragment key={req.id}>
                         <tr key={req.id}>
-                          <td className="font-medium">{req.waypoint?.city || '-'}</td>
-                          <td>{req.stay_date}</td>
+                          <td className="font-medium whitespace-nowrap">{req.waypoint?.city || '-'}</td>
+                          <td className="whitespace-nowrap">{req.stay_date}</td>
                           <td>{req.waypoint?.nights || 1}晚</td>
-                          <td>{getStatusBadge(req.status)}</td>
                           <td>
+                            <input
+                              type="number"
+                              className="input input-bordered input-sm w-14"
+                              value={reqDrafts[req.id]?.room_count ?? req.room_count}
+                              onChange={(e) => setReqDrafts((d) => ({ ...d, [req.id]: { ...d[req.id], room_count: parseInt(e.target.value) || 0 } }))}
+                              onBlur={() => handleBlurReq(req.id)}
+                              min={0}
+                            />
+                          </td>
+                          <td>
+                            <input
+                              type="text"
+                              className="input input-bordered input-sm w-full"
+                              value={reqDrafts[req.id]?.remark ?? req.remark ?? ''}
+                              onChange={(e) => setReqDrafts((d) => ({ ...d, [req.id]: { ...d[req.id], remark: e.target.value } }))}
+                              onBlur={() => handleBlurReq(req.id)}
+                              placeholder="备注"
+                            />
+                          </td>
+                          <td>{getStatusBadge(req.status)}</td>
+                          <td className="bg-base-200">
                             <select
-                              className="select select-bordered select-sm w-36"
+                              className="select select-bordered select-sm w-32"
                               value={draft.hotel_id}
                               onChange={(e) => {
                                 const hotelId = Number(e.target.value) || 0
@@ -521,9 +581,9 @@ export function TourGroupDetail() {
                               ))}
                             </select>
                           </td>
-                          <td>
+                          <td className="bg-base-200">
                             <select
-                              className="select select-bordered select-sm w-36"
+                              className="select select-bordered select-sm w-32"
                               value={draft.room_type_id}
                               onChange={(e) => {
                                 const roomTypeId = Number(e.target.value) || 0
@@ -543,7 +603,7 @@ export function TourGroupDetail() {
                               ))}
                             </select>
                           </td>
-                          <td>
+                          <td className="bg-base-200">
                           <input
                             type="number"
                             className="input input-bordered input-sm w-16"
@@ -552,7 +612,7 @@ export function TourGroupDetail() {
                             min={1}
                           />
                           </td>
-                          <td>
+                          <td className="bg-base-200">
                           <input
                             type="number"
                             className="input input-bordered input-sm w-20"
@@ -561,8 +621,8 @@ export function TourGroupDetail() {
                             min={0}
                           />
                         </td>
-                        <td>
-                          <div className="flex flex-col items-start gap-1 min-w-28">
+                        <td className="bg-base-200">
+                          <div className="flex flex-col items-center gap-1 min-w-28">
                             <button
                               className="btn btn-xs btn-primary w-28 justify-center whitespace-nowrap"
                               onClick={() => handleSaveBookingInline(req)}
@@ -581,19 +641,25 @@ export function TourGroupDetail() {
                         </tr>
                         {isExpanded && (
                           <tr key={`${req.id}-expanded`}>
-                            <td colSpan={9}>
+                            <td colSpan={11} className="!p-0">
                               {activeBookings.length === 0 ? (
-                                <div className="text-sm text-base-content/70 py-2">暂无预订记录</div>
+                                <div className="text-sm text-base-content/70 py-2 px-4">暂无预订记录</div>
                               ) : (
-                                <div className="overflow-x-auto">
-                                  <table className="table table-xs">
+                                <div>
+                                  <table className="table table-xs w-full [&_th:first-child]:pl-4 [&_td:first-child]:pl-4 [&_th:last-child]:pr-4 [&_td:last-child]:pr-4">
+                                    <colgroup>
+                                      <col /><col /><col /><col />
+                                      <col />
+                                      <col className="w-36" />
+                                    </colgroup>
                                     <thead>
                                       <tr>
                                         <th>酒店</th>
                                         <th>房型</th>
                                         <th>间数</th>
                                         <th>价格/晚</th>
-                                        <th>操作</th>
+                                        <th>备注</th>
+                                        <th className="!text-center">操作</th>
                                       </tr>
                                     </thead>
                                     <tbody>
@@ -601,17 +667,85 @@ export function TourGroupDetail() {
                                         <tr key={booking.id}>
                                           <td>{booking.hotel?.name || '-'}</td>
                                           <td>{booking.room_type?.name || '-'}</td>
-                                          <td>{booking.room_count}</td>
-                                          <td>¥{(booking.price_per_night / 100).toFixed(2)}</td>
-                                          <td>
-                                            <button
-                                              className="btn btn-xs btn-error btn-ghost"
-                                              onClick={() => handleCancelBookingInline(req, booking.id)}
-                                              disabled={savingBookingReqId === req.id}
-                                            >
-                                              取消
-                                            </button>
-                                          </td>
+                                          {editingBookingId === booking.id ? (
+                                            <>
+                                              <td>
+                                                <input
+                                                  type="number"
+                                                  className="input input-bordered input-xs w-16"
+                                                  value={editingBookingDraft.room_count}
+                                                  onChange={(e) => setEditingBookingDraft((d) => ({ ...d, room_count: parseInt(e.target.value) || 1 }))}
+                                                  min={1}
+                                                />
+                                              </td>
+                                              <td>
+                                                <input
+                                                  type="number"
+                                                  className="input input-bordered input-xs w-20"
+                                                  value={editingBookingDraft.price_per_night}
+                                                  onChange={(e) => setEditingBookingDraft((d) => ({ ...d, price_per_night: parseInt(e.target.value) || 0 }))}
+                                                  min={0}
+                                                />
+                                              </td>
+                                              <td>
+                                                <input
+                                                  type="text"
+                                                  className="input input-bordered input-xs w-28"
+                                                  value={editingBookingDraft.remark}
+                                                  onChange={(e) => setEditingBookingDraft((d) => ({ ...d, remark: e.target.value }))}
+                                                  placeholder="备注"
+                                                />
+                                              </td>
+                                              <td>
+                                                <div className="flex gap-1 justify-center">
+                                                  <button
+                                                    className="btn btn-xs btn-primary"
+                                                    onClick={() => handleSaveEditBooking(req.id, booking.id)}
+                                                    disabled={savingBookingReqId === req.id}
+                                                  >
+                                                    保存
+                                                  </button>
+                                                  <button
+                                                    className="btn btn-xs btn-ghost"
+                                                    onClick={() => setEditingBookingId(null)}
+                                                  >
+                                                    取消
+                                                  </button>
+                                                </div>
+                                              </td>
+                                            </>
+                                          ) : (
+                                            <>
+                                              <td>{booking.room_count}</td>
+                                              <td>¥{(booking.price_per_night / 100).toFixed(2)}</td>
+                                              <td className="text-base-content/70">{booking.remark || '-'}</td>
+                                              <td>
+                                                <div className="flex gap-1 justify-center">
+                                                  <button
+                                                    className="btn btn-xs btn-ghost"
+                                                    onClick={() => {
+                                                      setEditingBookingId(booking.id)
+                                                      setEditingBookingDraft({
+                                                        room_count: booking.room_count,
+                                                        price_per_night: booking.price_per_night,
+                                                        remark: booking.remark || '',
+                                                      })
+                                                    }}
+                                                    disabled={savingBookingReqId === req.id}
+                                                  >
+                                                    编辑
+                                                  </button>
+                                                  <button
+                                                    className="btn btn-xs btn-error btn-ghost"
+                                                    onClick={() => handleCancelBookingInline(req, booking.id)}
+                                                    disabled={savingBookingReqId === req.id}
+                                                  >
+                                                    取消
+                                                  </button>
+                                                </div>
+                                              </td>
+                                            </>
+                                          )}
                                         </tr>
                                       ))}
                                     </tbody>

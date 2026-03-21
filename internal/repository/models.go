@@ -146,7 +146,6 @@ type RoomBooking struct {
 	TotalPrice        int       `xorm:"'total_price' default 0" json:"total_price"`                // 总价
 	CheckInDate       Date      `xorm:"'check_in_date' notnull" json:"check_in_date"`
 	CheckOutDate      Date      `xorm:"'check_out_date' notnull" json:"check_out_date"`
-	Status            string    `xorm:"'status' default 'confirmed'" json:"status"` // confirmed, cancelled, completed
 	Remark            string    `xorm:"'remark'" json:"remark"`
 	CreatedAt         time.Time `xorm:"'created_at' created" json:"created_at"`
 	UpdatedAt         time.Time `xorm:"'updated_at' updated" json:"updated_at"`

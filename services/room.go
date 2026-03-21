@@ -34,7 +34,6 @@ type BookingPatch struct {
 	RoomCount     *int
 	PricePerNight *int
 	Remark        *string
-	Status        *string
 }
 
 func NewRoomService() *RoomService {
@@ -99,7 +98,7 @@ func (s *RoomService) GetDailyNeeds(date time.Time, cityFilter string) ([]*repos
 
 		// 查询已预订数量
 		var bookings []*repository.RoomBooking
-		err := database.Engine.Where("room_requirement_id = ? AND status != 'cancelled'", req.ID).Find(&bookings)
+		err := database.Engine.Where("room_requirement_id = ?", req.ID).Find(&bookings)
 		if err == nil {
 			bookedCount := 0
 			for _, b := range bookings {
@@ -300,9 +299,6 @@ func (s *RoomService) GetDailyGroupStatus(date time.Time, cityFilter string) ([]
 		bookings := bookingsByReq[req.ID]
 		bookedRooms := 0
 		for _, booking := range bookings {
-			if booking.Status == "cancelled" {
-				continue
-			}
 			bookedRooms += booking.RoomCount
 		}
 		pendingRooms := req.RoomCount - bookedRooms
@@ -453,9 +449,6 @@ func (s *RoomService) UpdateBooking(id int, patch BookingPatch) error {
 	if !has {
 		return errors.New("booking not found")
 	}
-	if current.Status == "cancelled" || current.Status == "completed" {
-		return errors.New("booking cannot be updated in current status")
-	}
 
 	nextHotelID := current.HotelID
 	if patch.HotelID != nil {
@@ -508,15 +501,6 @@ func (s *RoomService) UpdateBooking(id int, patch BookingPatch) error {
 		update.Remark = *patch.Remark
 		cols = append(cols, "remark")
 	}
-	if patch.Status != nil {
-		switch *patch.Status {
-		case "confirmed", "cancelled", "completed":
-			update.Status = *patch.Status
-			cols = append(cols, "status")
-		default:
-			return errors.New("invalid booking status")
-		}
-	}
 
 	// 房型变化时自动重算参考价；若前端传手工价则以手工价为准
 	// 只要房型/房间数/单价变化，均重算总价
@@ -554,9 +538,9 @@ func (s *RoomService) UpdateBooking(id int, patch BookingPatch) error {
 	return err
 }
 
-// CancelBooking 取消预订
+// CancelBooking 取消预订（直接删除记录）
 func (s *RoomService) CancelBooking(id int) error {
-	_, err := database.Engine.ID(id).Cols("status").Update(&repository.RoomBooking{Status: "cancelled"})
+	_, err := database.Engine.ID(id).Delete(&repository.RoomBooking{})
 	return err
 }
 

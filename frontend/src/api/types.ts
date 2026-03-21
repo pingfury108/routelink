@@ -103,7 +103,6 @@ export interface RoomBooking {
   total_price: number
   check_in_date: string
   check_out_date: string
-  status: 'confirmed' | 'cancelled' | 'completed'
   remark?: string
   hotel?: Hotel
   room_type?: RoomType

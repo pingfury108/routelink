@@ -2,8 +2,8 @@ import { api } from './client'
 import type { Coordinator } from './types'
 
 export const coordinatorsApi = {
-  list: (status?: string) =>
-    api.get<{ data: Coordinator[] }>('/coordinators', status ? { status } : undefined),
+  list: () =>
+    api.get<{ data: Coordinator[] }>('/coordinators'),
 
   create: (data: Omit<Coordinator, 'id'>) =>
     api.post<Coordinator>('/coordinators', data),

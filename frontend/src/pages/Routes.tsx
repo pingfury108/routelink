@@ -3,6 +3,9 @@ import { routesApi, type Route, type Waypoint } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
+import { AIBatchModal } from '../components/AIBatchModal'
+
+type BatchRouteItem = { name: string; description?: string; waypoints?: { city: string; day_num: number; nights: number; sort_order: number }[] }
 import { AIFormAssist } from '../components/AIFormAssist'
 
 export function RoutesPage() {
@@ -11,6 +14,7 @@ export function RoutesPage() {
   const [routes, setRoutes] = useState<Route[]>([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
+  const [showAIBatchModal, setShowAIBatchModal] = useState(false)
   const [showDetail, setShowDetail] = useState<Route | null>(null)
   const [editingRoute, setEditingRoute] = useState<Route | null>(null)
 
@@ -192,12 +196,15 @@ export function RoutesPage() {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
         <h1 className="text-2xl font-bold">旅游路线</h1>
-        <button
-          className="btn btn-primary w-full sm:w-auto"
-          onClick={handleCreate}
-        >
-          添加路线
-        </button>
+        <div className="dropdown dropdown-end w-full sm:w-auto">
+          <button tabIndex={0} className="btn btn-primary w-full sm:w-auto">
+            添加路线 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+          </button>
+          <ul tabIndex={0} className="dropdown-content menu bg-base-100 rounded-box shadow z-10 w-36 p-1 mt-1">
+            <li><button onClick={handleCreate}>手动添加</button></li>
+            <li><button onClick={() => setShowAIBatchModal(true)}>AI 批量添加</button></li>
+          </ul>
+        </div>
       </div>
 
       {loading ? (
@@ -257,6 +264,36 @@ export function RoutesPage() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {showAIBatchModal && (
+        <AIBatchModal<BatchRouteItem>
+          title="AI 批量添加路线"
+          formType="route_batch"
+          placeholder={'例如：\n华东5日，上海1晚→苏州1晚→杭州2晚\n云南7日，昆明1晚→丽江2晚→大理2晚→西双版纳1晚'}
+          parseItems={(values) => (Array.isArray(values.routes) ? values.routes as BatchRouteItem[] : [])}
+          renderPreviewItem={(item, onDelete) => (
+            <div className="bg-base-200 rounded-lg p-3 flex justify-between items-start gap-2">
+              <div className="space-y-1 flex-1 min-w-0">
+                <div className="font-medium">{item.name}</div>
+                {item.description && <div className="text-xs text-base-content/60">{item.description}</div>}
+                {item.waypoints && item.waypoints.length > 0 && (
+                  <div className="text-xs text-base-content/70">{item.waypoints.map((w) => `${w.city}(${w.nights}晚)`).join(' → ')}</div>
+                )}
+              </div>
+              <button className="btn btn-xs btn-ghost btn-error shrink-0" onClick={onDelete}>删除</button>
+            </div>
+          )}
+          onCreateOne={async (item) => {
+            await routesApi.create({
+              name: item.name,
+              description: item.description || '',
+              waypoints: (item.waypoints || []) as Waypoint[],
+            })
+          }}
+          onDone={loadRoutes}
+          onClose={() => setShowAIBatchModal(false)}
+        />
       )}
 
       {/* 创建/编辑模态框 */}

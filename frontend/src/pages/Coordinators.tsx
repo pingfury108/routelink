@@ -4,6 +4,9 @@ import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
 import { AIFormAssist } from '../components/AIFormAssist'
+import { AIBatchModal } from '../components/AIBatchModal'
+
+type BatchCoordinatorItem = { name: string; phone?: string }
 
 export function Coordinators() {
   const { toast } = useToast()
@@ -13,10 +16,8 @@ export function Coordinators() {
   const [showModal, setShowModal] = useState(false)
   const [editing, setEditing] = useState<Coordinator | null>(null)
 
-  const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
-  })
+  const [formData, setFormData] = useState({ name: '', phone: '' })
+  const [showAIBatchModal, setShowAIBatchModal] = useState(false)
 
   useStrictSafeEffect(() => {
     loadCoordinators()
@@ -83,16 +84,15 @@ export function Coordinators() {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
         <h1 className="text-2xl font-bold">计调人员</h1>
-        <button
-          className="btn btn-primary w-full sm:w-auto"
-          onClick={() => {
-            setEditing(null)
-            setFormData({ name: '', phone: '' })
-            setShowModal(true)
-          }}
-        >
-          添加计调
-        </button>
+        <div className="dropdown dropdown-end w-full sm:w-auto">
+          <button tabIndex={0} className="btn btn-primary w-full sm:w-auto">
+            添加计调 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+          </button>
+          <ul tabIndex={0} className="dropdown-content menu bg-base-100 rounded-box shadow z-10 w-36 p-1 mt-1">
+            <li><button onClick={() => { setEditing(null); setFormData({ name: '', phone: '' }); setShowModal(true) }}>手动添加</button></li>
+            <li><button onClick={() => setShowAIBatchModal(true)}>AI 批量添加</button></li>
+          </ul>
+        </div>
       </div>
 
       {loading ? (
@@ -127,6 +127,26 @@ export function Coordinators() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {showAIBatchModal && (
+        <AIBatchModal<BatchCoordinatorItem>
+          title="AI 批量添加计调"
+          formType="coordinator_batch"
+          placeholder={'例如：\n张三，138xxxx\n李四，139xxxx'}
+          parseItems={(values) => (Array.isArray(values.coordinators) ? values.coordinators as BatchCoordinatorItem[] : [])}
+          renderPreviewItem={(item, onDelete) => (
+            <div className="bg-base-200 rounded-lg p-3 flex justify-between items-center gap-2">
+              <div className="font-medium">{item.name} <span className="text-base-content/60 font-normal text-sm">{item.phone ? `· ${item.phone}` : ''}</span></div>
+              <button className="btn btn-xs btn-ghost btn-error shrink-0" onClick={onDelete}>删除</button>
+            </div>
+          )}
+          onCreateOne={async (item) => {
+            await coordinatorsApi.create({ name: item.name, phone: item.phone || '' })
+          }}
+          onDone={loadCoordinators}
+          onClose={() => setShowAIBatchModal(false)}
+        />
       )}
 
       {showModal && (

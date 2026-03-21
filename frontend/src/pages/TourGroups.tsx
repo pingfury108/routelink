@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom'
 import { tourGroupsApi, routesApi, coordinatorsApi, type TourGroup, type Route, type Coordinator } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 import { useToast } from '../components/Toast'
+import { AIBatchModal } from '../components/AIBatchModal'
+
+type BatchTourGroupItem = { group_code: string; route_name?: string; coordinator_name?: string; start_date?: string; people_count?: number; driver_name?: string; driver_phone?: string; guide_name?: string; guide_phone?: string; remark?: string }
 import { useConfirm } from '../components/ConfirmDialog'
 import { AIFormAssist } from '../components/AIFormAssist'
 
@@ -14,6 +17,7 @@ export function TourGroups() {
   const [coordinators, setCoordinators] = useState<Coordinator[]>([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
+  const [showAIBatchModal, setShowAIBatchModal] = useState(false)
 
   const [formData, setFormData] = useState({
     group_code: '',
@@ -123,26 +127,15 @@ export function TourGroups() {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center">
         <h1 className="text-2xl font-bold">旅行团</h1>
-        <button
-          className="btn btn-primary w-full sm:w-auto"
-          onClick={() => {
-            setFormData({
-              group_code: '',
-              route_id: 0,
-              coordinator_id: 0,
-              start_date: '',
-              driver_name: '',
-              driver_phone: '',
-              guide_name: '',
-              guide_phone: '',
-              people_count: 0,
-              remark: '',
-            })
-            setShowModal(true)
-          }}
-        >
-          添加团
-        </button>
+        <div className="dropdown dropdown-end w-full sm:w-auto">
+          <button tabIndex={0} className="btn btn-primary w-full sm:w-auto">
+            添加团 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+          </button>
+          <ul tabIndex={0} className="dropdown-content menu bg-base-100 rounded-box shadow z-10 w-36 p-1 mt-1">
+            <li><button onClick={() => { setFormData({ group_code: '', route_id: 0, coordinator_id: 0, start_date: '', driver_name: '', driver_phone: '', guide_name: '', guide_phone: '', people_count: 0, remark: '' }); setShowModal(true) }}>手动添加</button></li>
+            <li><button onClick={() => setShowAIBatchModal(true)}>AI 批量添加</button></li>
+          </ul>
+        </div>
       </div>
 
       {loading ? (
@@ -183,6 +176,43 @@ export function TourGroups() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {showAIBatchModal && (
+        <AIBatchModal<BatchTourGroupItem>
+          title="AI 批量添加旅行团"
+          formType="tour_group_batch"
+          placeholder={'例如：\nA团，华东5日，张三计调，3月25日出发，28人，导游李四138xxxx\nB团，云南7日，王五计调，4月1日出发，32人'}
+          parseItems={(values) => (Array.isArray(values.tour_groups) ? values.tour_groups as BatchTourGroupItem[] : [])}
+          renderPreviewItem={(item, onDelete) => (
+            <div className="bg-base-200 rounded-lg p-3 flex justify-between items-start gap-2">
+              <div className="space-y-1 flex-1 min-w-0">
+                <div className="font-medium">{item.group_code} <span className="text-base-content/60 font-normal text-sm">{item.start_date ? `· ${item.start_date}` : ''}</span></div>
+                <div className="text-xs text-base-content/70">{[item.route_name, item.coordinator_name, item.people_count ? `${item.people_count}人` : ''].filter(Boolean).join(' · ')}</div>
+              </div>
+              <button className="btn btn-xs btn-ghost btn-error shrink-0" onClick={onDelete}>删除</button>
+            </div>
+          )}
+          onCreateOne={async (item) => {
+            const routeId = routes.find((r) => r.name === item.route_name)?.id || 0
+            const coordinatorId = coordinators.find((c) => c.name === item.coordinator_name)?.id || 0
+            if (!routeId) throw new Error(`路线"${item.route_name}"未找到`)
+            await tourGroupsApi.create({
+              group_code: item.group_code,
+              route_id: routeId,
+              coordinator_id: coordinatorId,
+              start_date: item.start_date || '',
+              people_count: item.people_count || 0,
+              driver_name: item.driver_name || '',
+              driver_phone: item.driver_phone || '',
+              guide_name: item.guide_name || '',
+              guide_phone: item.guide_phone || '',
+              remark: item.remark || '',
+            })
+          }}
+          onDone={loadGroups}
+          onClose={() => setShowAIBatchModal(false)}
+        />
       )}
 
       {showModal && (

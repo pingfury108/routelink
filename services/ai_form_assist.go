@@ -87,19 +87,34 @@ func NewAIFormAssistServiceFromEnv() *AIFormAssistService {
 				AllowedFields: []string{
 					"group_code", "route_id", "route_name", "coordinator_id", "coordinator_name",
 					"start_date", "driver_name", "driver_phone", "guide_name", "guide_phone",
-					"people_count", "status", "remark",
+					"people_count", "remark",
 				},
 				Required:     []string{"group_code", "route_id", "coordinator_id", "start_date"},
-				Instructions: "提取旅行团创建信息。日期统一输出 YYYY-MM-DD；人数为整数；状态限定 planned/confirmed/ongoing/completed/cancelled。",
+				Instructions: "提取旅行团创建信息。日期统一输出 YYYY-MM-DD；人数为整数。",
 			},
 			"tour_group_update": {
 				AllowedFields: []string{
 					"group_code", "route_id", "route_name", "coordinator_id", "coordinator_name",
 					"start_date", "driver_name", "driver_phone", "guide_name", "guide_phone",
-					"people_count", "status", "remark",
+					"people_count", "remark",
 				},
 				Required:     []string{"group_code"},
-				Instructions: "提取旅行团编辑信息。日期统一输出 YYYY-MM-DD；人数为整数；状态限定 planned/confirmed/ongoing/completed/cancelled。",
+				Instructions: "提取旅行团编辑信息。日期统一输出 YYYY-MM-DD；人数为整数。",
+			},
+			"coordinator_batch": {
+				AllowedFields: []string{"coordinators"},
+				Required:      []string{"coordinators"},
+				Instructions:  `提取批量计调信息，输出格式：{"coordinators":[{"name":"必填","phone":"可选"}]}。`,
+			},
+			"route_batch": {
+				AllowedFields: []string{"routes"},
+				Required:      []string{"routes"},
+				Instructions:  `提取批量路线信息，输出格式：{"routes":[{"name":"必填","description":"可选","waypoints":[{"city":"必填","day_num":1,"nights":1,"sort_order":0}]}]}。waypoints 按顺序填写，day_num 从 1 开始，没有途径点时输出空数组。`,
+			},
+			"tour_group_batch": {
+				AllowedFields: []string{"tour_groups"},
+				Required:      []string{"tour_groups"},
+				Instructions:  `提取批量旅行团信息，输出格式：{"tour_groups":[{"group_code":"必填","route_name":"路线名","coordinator_name":"计调名","start_date":"YYYY-MM-DD","people_count":整数,"driver_name":"","driver_phone":"","guide_name":"","guide_phone":"","remark":""}]}。日期格式 YYYY-MM-DD。`,
 			},
 			"hotel_batch": {
 				AllowedFields: []string{"hotels"},
@@ -127,14 +142,14 @@ func NewAIFormAssistServiceFromEnv() *AIFormAssistService {
 				Instructions:  "提取季节价格设置，month 为 1-12，price 为分。",
 			},
 			"coordinator_upsert": {
-				AllowedFields: []string{"name", "phone", "status"},
+				AllowedFields: []string{"name", "phone"},
 				Required:      []string{"name"},
-				Instructions:  "提取计调信息。状态限定 active/inactive。",
+				Instructions:  "提取计调信息。",
 			},
 			"route_upsert": {
-				AllowedFields: []string{"name", "description", "status", "waypoints"},
+				AllowedFields: []string{"name", "description", "waypoints"},
 				Required:      []string{"name"},
-				Instructions:  "提取路线信息。状态限定 active/inactive。waypoints 为数组，每项字段 city/day_num/nights/sort_order。",
+				Instructions:  "提取路线信息。waypoints 为数组，每项字段 city/day_num/nights/sort_order。",
 			},
 			"room_requirement_update": {
 				AllowedFields: []string{"room_type_need", "room_count", "remark"},
@@ -145,10 +160,10 @@ func NewAIFormAssistServiceFromEnv() *AIFormAssistService {
 				AllowedFields: []string{
 					"hotel_id", "hotel_name",
 					"room_type_id", "room_type_name",
-					"room_count", "price_per_night", "remark", "status",
+					"room_count", "price_per_night", "remark",
 				},
 				Required:     []string{"hotel_id", "room_type_id", "room_count"},
-				Instructions: "提取预订信息。status 限定 confirmed/cancelled/completed。",
+				Instructions: "提取预订信息。",
 			},
 		},
 	}
@@ -267,20 +282,13 @@ func normalizeValues(req FormAssistParseRequest, spec formSpec, raw map[string]i
 					result[key] = date
 				}
 			}
-		case "hotels":
+		case "hotels", "coordinators", "routes", "tour_groups":
 			if arr, ok := value.([]interface{}); ok && len(arr) > 0 {
 				result[key] = arr
 			}
 		case "waypoints":
 			if wps, ok := toWaypoints(value); ok && len(wps) > 0 {
 				result[key] = wps
-			}
-		case "status":
-			if sv, ok := toString(value); ok {
-				ns := normalizeStatus(req.FormType, sv)
-				if ns != "" {
-					result[key] = ns
-				}
 			}
 		default:
 			if sv, ok := toString(value); ok {
@@ -519,66 +527,6 @@ func normalizeDate(input string) (string, bool) {
 	}
 
 	return "", false
-}
-
-func normalizeStatus(formType, status string) string {
-	s := strings.ToLower(strings.TrimSpace(status))
-	s = strings.ReplaceAll(s, " ", "")
-	if formType == "route_upsert" || formType == "coordinator_upsert" {
-		switch s {
-		case "active", "启用", "正常", "在职":
-			return "active"
-		case "inactive", "停用", "禁用", "离职":
-			return "inactive"
-		default:
-			return ""
-		}
-	}
-	if formType == "tour_group_create" {
-		switch s {
-		case "planned", "计划中":
-			return "planned"
-		case "confirmed", "已确认":
-			return "confirmed"
-		case "ongoing", "进行中", "开始":
-			return "ongoing"
-		case "completed", "已完成", "完成":
-			return "completed"
-		case "cancelled", "已取消", "取消":
-			return "cancelled"
-		default:
-			return ""
-		}
-	}
-	if formType == "tour_group_update" {
-		switch s {
-		case "planned", "计划中":
-			return "planned"
-		case "confirmed", "已确认":
-			return "confirmed"
-		case "ongoing", "进行中", "开始":
-			return "ongoing"
-		case "completed", "已完成", "完成":
-			return "completed"
-		case "cancelled", "已取消", "取消":
-			return "cancelled"
-		default:
-			return ""
-		}
-	}
-	if formType == "room_booking_upsert" {
-		switch s {
-		case "confirmed", "已确认", "确认":
-			return "confirmed"
-		case "cancelled", "已取消", "取消":
-			return "cancelled"
-		case "completed", "已完成", "完成":
-			return "completed"
-		default:
-			return ""
-		}
-	}
-	return s
 }
 
 func mapOptionNameToID(options []FormAssistOption, input string) (int, bool) {

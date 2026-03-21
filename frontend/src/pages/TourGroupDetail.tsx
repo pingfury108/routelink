@@ -66,6 +66,32 @@ export function TourGroupDetail() {
     }
   }, [groupId])
 
+  // 酒店加载后：仅一个可选酒店时自动选中，并优先选"标间"房型
+  useEffect(() => {
+    if (Object.keys(availableHotelsByReq).length === 0) return
+    setBookingDrafts((prev) => {
+      const next = { ...prev }
+      let changed = false
+      Object.entries(availableHotelsByReq).forEach(([reqIdStr, hotels]) => {
+        const reqId = Number(reqIdStr)
+        const draft = next[reqId]
+        if (!draft || draft.hotel_id > 0) return
+        if (hotels.length !== 1) return
+        const hotel = hotels[0]
+        const roomTypes = hotel.room_types || []
+        const rt = roomTypes.find((r) => r.name.includes('标间')) || roomTypes[0]
+        next[reqId] = {
+          ...draft,
+          hotel_id: hotel.id,
+          room_type_id: rt?.id || 0,
+          price_per_night: rt?.price || 0,
+        }
+        changed = true
+      })
+      return changed ? next : prev
+    })
+  }, [availableHotelsByReq])
+
   // 当团队人数和需求草稿都就绪后，对 room_count=0 的条目自动填入 ceil(人数/2)
   useEffect(() => {
     if (!group || group.people_count <= 0) return

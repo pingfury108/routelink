@@ -1,9 +1,16 @@
 import { useState } from 'react'
-import { hotelsApi, type Hotel, type RoomType } from '../api'
+import { hotelsApi, aiApi, type Hotel, type RoomType } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
 import { AIFormAssist } from '../components/AIFormAssist'
+
+type BatchHotelItem = {
+  name: string
+  city: string
+  address?: string
+  room_types?: { name: string; base_price: number }[]
+}
 
 const defaultFormData = { name: '', city: '', address: '', contact_name: '', contact_phone: '' }
 const defaultRtForm = { name: '', base_price: 0, capacity: 2, description: '' }
@@ -26,6 +33,13 @@ export function Hotels() {
   const [showBatchRtModal, setShowBatchRtModal] = useState(false)
   const [batchRtForm, setBatchRtForm] = useState({ ...defaultRtForm })
   const [selectedHotelIds, setSelectedHotelIds] = useState<Set<number>>(new Set())
+
+  const [showAIBatchModal, setShowAIBatchModal] = useState(false)
+  const [batchStep, setBatchStep] = useState<'input' | 'preview' | 'saving'>('input')
+  const [batchText, setBatchText] = useState('')
+  const [batchParsed, setBatchParsed] = useState<BatchHotelItem[]>([])
+  const [batchProgress, setBatchProgress] = useState({ done: 0, total: 0 })
+  const [batchParsing, setBatchParsing] = useState(false)
 
   useStrictSafeEffect(() => {
     loadHotels()
@@ -188,6 +202,60 @@ export function Hotels() {
     }
   }
 
+  const openAIBatchModal = () => {
+    setBatchStep('input')
+    setBatchText('')
+    setBatchParsed([])
+    setBatchProgress({ done: 0, total: 0 })
+    setShowAIBatchModal(true)
+  }
+
+  const handleAIBatchParse = async () => {
+    if (!batchText.trim()) { toast('请输入酒店信息', 'error'); return }
+    setBatchParsing(true)
+    try {
+      const res = await aiApi.parseForm({ form_type: 'hotel_batch', text: batchText, context: { locale: 'zh-CN', timezone: 'Asia/Shanghai' } })
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const hotels = (res as any)?.values?.hotels
+      if (!Array.isArray(hotels) || hotels.length === 0) {
+        toast('未解析到酒店信息，请调整输入', 'error')
+        return
+      }
+      setBatchParsed(hotels as BatchHotelItem[])
+      setBatchStep('preview')
+    } catch {
+      toast('AI 解析失败', 'error')
+    } finally {
+      setBatchParsing(false)
+    }
+  }
+
+  const handleAIBatchConfirm = async () => {
+    setBatchStep('saving')
+    setBatchProgress({ done: 0, total: batchParsed.length })
+    let failed = 0
+    for (let i = 0; i < batchParsed.length; i++) {
+      const item = batchParsed[i]
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const hotel = await hotelsApi.create({ name: item.name, city: item.city, address: item.address || '', contact_name: '', contact_phone: '' }) as any
+        const validRts = (item.room_types || []).filter((rt) => rt.name && rt.name.trim() !== '')
+        const rts = validRts.length > 0 ? validRts : [{ name: '标间', base_price: 0 }]
+        for (const rt of rts) {
+          await hotelsApi.createRoomType(hotel.id, { name: rt.name, base_price: rt.base_price, capacity: 2, description: '' })
+        }
+      } catch {
+        failed++
+      }
+      setBatchProgress({ done: i + 1, total: batchParsed.length })
+    }
+    const success = batchParsed.length - failed
+    if (failed === 0) toast(`成功添加 ${success} 家酒店`, 'success')
+    else toast(`${success} 成功，${failed} 失败`, 'info')
+    setShowAIBatchModal(false)
+    loadHotels()
+  }
+
   const handleBatchRtSubmit = async () => {
     if (!batchRtForm.name || selectedHotelIds.size === 0) return
     let failedCount = 0
@@ -225,16 +293,21 @@ export function Hotels() {
           >
             批量添加房型
           </button>
-          <button
-            className="btn btn-primary w-full sm:w-auto"
-            onClick={() => {
-              setEditingHotel(null)
-              setFormData({ ...defaultFormData })
-              setShowModal(true)
-            }}
-          >
-            添加酒店
-          </button>
+          <div className="dropdown dropdown-end w-full sm:w-auto">
+            <button tabIndex={0} className="btn btn-primary w-full sm:w-auto">
+              添加酒店 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+            </button>
+            <ul tabIndex={0} className="dropdown-content menu bg-base-100 rounded-box shadow z-10 w-36 p-1 mt-1">
+              <li>
+                <button onClick={() => { setEditingHotel(null); setFormData({ ...defaultFormData }); setShowModal(true) }}>
+                  手动添加
+                </button>
+              </li>
+              <li>
+                <button onClick={openAIBatchModal}>AI 批量添加</button>
+              </li>
+            </ul>
+          </div>
         </div>
       </div>
 
@@ -454,6 +527,75 @@ export function Hotels() {
             </div>
           </div>
           <div className="modal-backdrop" onClick={() => setShowDetail(null)}></div>
+        </div>
+      )}
+
+      {/* AI 批量添加酒店弹窗 */}
+      {showAIBatchModal && (
+        <div className="modal modal-open">
+          <div className="modal-box w-11/12 max-w-2xl">
+            <h3 className="font-bold text-lg">AI 批量添加酒店</h3>
+
+            {batchStep === 'input' && (
+              <div className="space-y-4 mt-4">
+                <p className="text-sm text-base-content/70">粘贴酒店信息（支持任意格式，AI 自动解析名称、城市、地址、房型及价格）</p>
+                <textarea
+                  className="textarea textarea-bordered w-full h-40"
+                  placeholder={'例如：\n云海大酒店，杭州西湖区XX路1号，标间298/晚，大床房398/晚\n山水宾馆，绍兴，标间198元'}
+                  value={batchText}
+                  onChange={(e) => setBatchText(e.target.value)}
+                />
+                <div className="modal-action">
+                  <button className="btn" onClick={() => setShowAIBatchModal(false)}>取消</button>
+                  <button className="btn btn-primary" onClick={handleAIBatchParse} disabled={batchParsing}>
+                    {batchParsing ? <><span className="loading loading-spinner loading-sm"></span>解析中...</> : 'AI 解析'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {batchStep === 'preview' && (
+              <div className="space-y-4 mt-4">
+                <p className="text-sm text-base-content/70">共解析 {batchParsed.length} 家酒店，确认后批量创建</p>
+                <div className="space-y-2 max-h-96 overflow-y-auto">
+                  {batchParsed.map((item, idx) => (
+                    <div key={idx} className="bg-base-200 rounded-lg p-3 flex justify-between items-start gap-2">
+                      <div className="space-y-1 flex-1 min-w-0">
+                        <div className="font-medium">{item.name} <span className="text-base-content/60 font-normal text-sm">· {item.city}</span></div>
+                        {item.address && <div className="text-xs text-base-content/60">{item.address}</div>}
+                        {item.room_types && item.room_types.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {item.room_types.map((rt, ri) => (
+                              <span key={ri} className="badge badge-ghost badge-sm">{rt.name} ¥{(rt.base_price / 100).toFixed(0)}</span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        className="btn btn-xs btn-ghost btn-error shrink-0"
+                        onClick={() => setBatchParsed((prev) => prev.filter((_, i) => i !== idx))}
+                      >删除</button>
+                    </div>
+                  ))}
+                </div>
+                <div className="modal-action">
+                  <button className="btn" onClick={() => setBatchStep('input')}>重新输入</button>
+                  <button className="btn btn-primary" onClick={handleAIBatchConfirm} disabled={batchParsed.length === 0}>
+                    确认批量添加（{batchParsed.length} 家）
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {batchStep === 'saving' && (
+              <div className="flex flex-col items-center gap-4 py-8">
+                <span className="loading loading-spinner loading-lg"></span>
+                <p className="text-sm">正在添加... {batchProgress.done} / {batchProgress.total}</p>
+                <progress className="progress progress-primary w-56" value={batchProgress.done} max={batchProgress.total}></progress>
+              </div>
+            )}
+          </div>
+          {batchStep !== 'saving' && <div className="modal-backdrop" onClick={() => setShowAIBatchModal(false)}></div>}
         </div>
       )}
 

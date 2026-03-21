@@ -9,7 +9,7 @@ type AIFormAssistProps = {
 }
 
 const formTypePlaceholder: Record<string, string> = {
-  hotel_create: '例如：上海虹桥附近，酒店名星海酒店，联系人王经理 138xxxx，状态启用',
+  hotel_create: '例如：上海虹桥附近，酒店名星海酒店，联系人王经理 138xxxx',
   hotel_update: '例如：酒店改名为星海国际，联系人改为李经理，电话139xxxx',
   route_upsert: '例如：华东5天，途径上海-苏州-杭州；第1天上海住1晚，第2天苏州住1晚...',
   coordinator_upsert: '例如：新增计调张三，电话138xxxx，在职',

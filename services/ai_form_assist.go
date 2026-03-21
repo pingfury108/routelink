@@ -101,15 +101,20 @@ func NewAIFormAssistServiceFromEnv() *AIFormAssistService {
 				Required:     []string{"group_code"},
 				Instructions: "提取旅行团编辑信息。日期统一输出 YYYY-MM-DD；人数为整数；状态限定 planned/confirmed/ongoing/completed/cancelled。",
 			},
+			"hotel_batch": {
+				AllowedFields: []string{"hotels"},
+				Required:      []string{"hotels"},
+				Instructions:  `提取批量酒店信息，输出格式：{"hotels":[{"name":"必填","city":"必填","address":"可选","room_types":[{"name":"房型名","base_price":分}]}]}。base_price 单位为分（元×100，如298元=29800），没有房型时 room_types 输出空数组。`,
+			},
 			"hotel_create": {
-				AllowedFields: []string{"name", "city", "address", "contact_name", "contact_phone", "status"},
+				AllowedFields: []string{"name", "city", "address", "contact_name", "contact_phone"},
 				Required:      []string{"name", "city"},
-				Instructions:  "提取酒店创建信息。状态限定 active/inactive。",
+				Instructions:  "提取酒店创建信息。",
 			},
 			"hotel_update": {
-				AllowedFields: []string{"name", "city", "address", "contact_name", "contact_phone", "status"},
+				AllowedFields: []string{"name", "city", "address", "contact_name", "contact_phone"},
 				Required:      []string{"name"},
-				Instructions:  "提取酒店编辑信息。状态限定 active/inactive。",
+				Instructions:  "提取酒店编辑信息。",
 			},
 			"room_type_upsert": {
 				AllowedFields: []string{"name", "base_price", "capacity", "description"},
@@ -261,6 +266,10 @@ func normalizeValues(req FormAssistParseRequest, spec formSpec, raw map[string]i
 				if date, ok := normalizeDate(sv); ok {
 					result[key] = date
 				}
+			}
+		case "hotels":
+			if arr, ok := value.([]interface{}); ok && len(arr) > 0 {
+				result[key] = arr
 			}
 		case "waypoints":
 			if wps, ok := toWaypoints(value); ok && len(wps) > 0 {
@@ -515,17 +524,7 @@ func normalizeDate(input string) (string, bool) {
 func normalizeStatus(formType, status string) string {
 	s := strings.ToLower(strings.TrimSpace(status))
 	s = strings.ReplaceAll(s, " ", "")
-	if formType == "hotel_create" {
-		switch s {
-		case "active", "启用", "正常":
-			return "active"
-		case "inactive", "停用", "禁用":
-			return "inactive"
-		default:
-			return ""
-		}
-	}
-	if formType == "hotel_update" || formType == "route_upsert" || formType == "coordinator_upsert" {
+	if formType == "route_upsert" || formType == "coordinator_upsert" {
 		switch s {
 		case "active", "启用", "正常", "在职":
 			return "active"

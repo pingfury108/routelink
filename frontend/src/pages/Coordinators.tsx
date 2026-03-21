@@ -16,20 +16,7 @@ export function Coordinators() {
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
-    status: 'active' as 'active' | 'inactive',
   })
-
-  const getStatusText = (status: string) => {
-    if (status === 'active') return '在职'
-    if (status === 'inactive') return '离职'
-    return status || '-'
-  }
-
-  const getStatusBadgeClass = (status: string) => {
-    if (status === 'active') return 'badge-success'
-    if (status === 'inactive') return 'badge-ghost'
-    return 'badge-ghost'
-  }
 
   useStrictSafeEffect(() => {
     loadCoordinators()
@@ -58,7 +45,7 @@ export function Coordinators() {
       }
       setShowModal(false)
       setEditing(null)
-      setFormData({ name: '', phone: '', status: 'active' })
+      setFormData({ name: '', phone: '' })
       loadCoordinators()
     } catch (err) {
       toast('保存失败', 'error')
@@ -70,8 +57,6 @@ export function Coordinators() {
     setFormData({
       name: c.name,
       phone: c.phone || '',
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      status: c.status as any,
     })
     setShowModal(true)
   }
@@ -91,7 +76,6 @@ export function Coordinators() {
       ...prev,
       ...(typeof values.name === 'string' ? { name: values.name } : {}),
       ...(typeof values.phone === 'string' ? { phone: values.phone } : {}),
-      ...(typeof values.status === 'string' ? { status: values.status as 'active' | 'inactive' } : {}),
     }))
   }
 
@@ -103,7 +87,7 @@ export function Coordinators() {
           className="btn btn-primary w-full sm:w-auto"
           onClick={() => {
             setEditing(null)
-            setFormData({ name: '', phone: '', status: 'active' })
+            setFormData({ name: '', phone: '' })
             setShowModal(true)
           }}
         >
@@ -120,7 +104,6 @@ export function Coordinators() {
               <tr>
                 <th>姓名</th>
                 <th>联系电话</th>
-                <th>状态</th>
                 <th>操作</th>
               </tr>
             </thead>
@@ -129,11 +112,6 @@ export function Coordinators() {
                 <tr key={c.id}>
                   <td className="font-medium">{c.name}</td>
                   <td>{c.phone || '-'}</td>
-                  <td>
-                    <span className={`badge whitespace-nowrap ${getStatusBadgeClass(c.status)}`}>
-                      {getStatusText(c.status)}
-                    </span>
-                  </td>
                   <td>
                     <div className="flex flex-wrap gap-2">
                       <button className="btn btn-xs btn-ghost" onClick={() => handleEdit(c)}>
@@ -178,17 +156,6 @@ export function Coordinators() {
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                 />
-              </div>
-              <div className="form-control">
-                <label className="label"><span className="label-text">状态</span></label>
-                <select
-                  className="select select-bordered"
-                  value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value as 'active' | 'inactive' })}
-                >
-                  <option value="active">在职</option>
-                  <option value="inactive">离职</option>
-                </select>
               </div>
               <div className="modal-action">
                 <button type="button" className="btn" onClick={() => setShowModal(false)}>取消</button>

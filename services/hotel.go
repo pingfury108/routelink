@@ -95,60 +95,8 @@ func (s *HotelService) UpdateRoomType(rt *repository.RoomType) error {
 	return err
 }
 
-// DeleteRoomType 删除房型（同时删除关联的季节价格）
+// DeleteRoomType 删除房型
 func (s *HotelService) DeleteRoomType(id int) error {
-	_, _ = database.Engine.Where("room_type_id = ?", id).Delete(&repository.SeasonalPrice{})
 	_, err := database.Engine.ID(id).Delete(&repository.RoomType{})
 	return err
-}
-
-// GetSeasonalPrices 获取房型季节价格
-func (s *HotelService) GetSeasonalPrices(roomTypeID int) ([]*repository.SeasonalPrice, error) {
-	var prices []*repository.SeasonalPrice
-	err := database.Engine.Where("room_type_id = ?", roomTypeID).Asc("month").Find(&prices)
-	return prices, err
-}
-
-// SetSeasonalPrice 设置季节价格
-func (s *HotelService) SetSeasonalPrice(roomTypeID, month, price int) error {
-	// 检查是否已存在
-	sp := &repository.SeasonalPrice{}
-	has, err := database.Engine.Where("room_type_id = ? AND month = ?", roomTypeID, month).Get(sp)
-	if err != nil {
-		return err
-	}
-
-	if has {
-		sp.Price = price
-		_, err = database.Engine.ID(sp.ID).Update(sp)
-	} else {
-		sp = &repository.SeasonalPrice{
-			RoomTypeID: roomTypeID,
-			Month:      month,
-			Price:      price,
-		}
-		_, err = database.Engine.Insert(sp)
-	}
-	return err
-}
-
-// GetRoomTypePrice 获取房型某月价格
-func (s *HotelService) GetRoomTypePrice(roomTypeID int, month int) (int, error) {
-	// 先查季节价格
-	sp := &repository.SeasonalPrice{}
-	has, err := database.Engine.Where("room_type_id = ? AND month = ?", roomTypeID, month).Get(sp)
-	if err != nil {
-		return 0, err
-	}
-	if has {
-		return sp.Price, nil
-	}
-
-	// 没有则返回基础价格
-	rt := &repository.RoomType{}
-	has, err = database.Engine.ID(roomTypeID).Get(rt)
-	if err != nil || !has {
-		return 0, err
-	}
-	return rt.BasePrice, nil
 }

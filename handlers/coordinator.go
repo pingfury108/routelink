@@ -20,8 +20,7 @@ func NewCoordinatorHandler(service *services.CoordinatorService) *CoordinatorHan
 
 // ListCoordinators 获取计调列表
 func (h *CoordinatorHandler) ListCoordinators(c *gin.Context) {
-	status := c.Query("status") // 不传则查询所有状态
-	coordinators, err := h.service.ListCoordinators(status)
+	coordinators, err := h.service.ListCoordinators()
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

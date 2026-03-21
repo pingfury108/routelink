@@ -70,10 +70,7 @@ export function TourGroups() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     try {
-      await tourGroupsApi.create({
-        ...formData,
-        status: 'planned',
-      })
+      await tourGroupsApi.create(formData)
       setShowModal(false)
       setFormData({
         group_code: '',
@@ -119,24 +116,6 @@ export function TourGroups() {
     }))
   }
 
-  const getStatusBadge = (status: string) => {
-    const map: Record<string, string> = {
-      planned: 'badge-ghost',
-      confirmed: 'badge-primary',
-      ongoing: 'badge-accent',
-      completed: 'badge-success',
-      cancelled: 'badge-error',
-    }
-    const label: Record<string, string> = {
-      planned: '计划中',
-      confirmed: '已确认',
-      ongoing: '进行中',
-      completed: '已完成',
-      cancelled: '已取消',
-    }
-    return <span className={`badge whitespace-nowrap ${map[status] || 'badge-ghost'}`}>{label[status] || status}</span>
-  }
-
   // 获取选中的路线信息
   const selectedRoute = routes.find(r => r.id === formData.route_id)
 
@@ -178,7 +157,6 @@ export function TourGroups() {
                 <th>计调</th>
                 <th>出发日期</th>
                 <th>人数</th>
-                <th>状态</th>
                 <th>操作</th>
               </tr>
             </thead>
@@ -190,7 +168,6 @@ export function TourGroups() {
                   <td>{g.coordinator?.name || '-'}</td>
                   <td>{g.start_date}</td>
                   <td>{g.people_count}</td>
-                  <td>{getStatusBadge(g.status)}</td>
                   <td>
                     <div className="flex flex-wrap gap-2">
                       <Link to={`/tour-groups/${g.id}`} className="btn btn-xs btn-ghost">

@@ -13,16 +13,9 @@ func NewCoordinatorService() *CoordinatorService {
 }
 
 // ListCoordinators 获取计调列表
-func (s *CoordinatorService) ListCoordinators(status string) ([]*repository.Coordinator, error) {
+func (s *CoordinatorService) ListCoordinators() ([]*repository.Coordinator, error) {
 	var coordinators []*repository.Coordinator
-	session := database.Engine.NewSession()
-	defer session.Close()
-
-	if status != "" {
-		session = session.Where("status = ?", status)
-	}
-
-	err := session.Find(&coordinators)
+	err := database.Engine.Find(&coordinators)
 	return coordinators, err
 }
 

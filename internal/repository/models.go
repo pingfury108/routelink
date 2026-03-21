@@ -39,20 +39,6 @@ func (RoomType) TableName() string {
 	return "room_types"
 }
 
-// SeasonalPrice 季节性价格（按月份）
-type SeasonalPrice struct {
-	ID         int       `xorm:"'id' pk autoincr" json:"id"`
-	RoomTypeID int       `xorm:"'room_type_id' notnull index" json:"room_type_id"`
-	Month      int       `xorm:"'month' notnull" json:"month" binding:"required,min=1,max=12"` // 1-12月
-	Price      int       `xorm:"'price' notnull" json:"price" binding:"required"`              // 实际价格（分）
-	CreatedAt  time.Time `xorm:"'created_at' created" json:"created_at"`
-	UpdatedAt  time.Time `xorm:"'updated_at' updated" json:"updated_at"`
-}
-
-func (SeasonalPrice) TableName() string {
-	return "seasonal_prices"
-}
-
 // ==================== 路线相关 ====================
 
 // Route 旅游路线
@@ -61,7 +47,6 @@ type Route struct {
 	Name        string      `xorm:"'name' notnull" json:"name" binding:"required"` // 路线名称
 	Description string      `xorm:"'description'" json:"description"`
 	TotalDays   int         `xorm:"'total_days' default 0" json:"total_days"` // 总天数（自动计算）
-	Status      string      `xorm:"'status' default 'active'" json:"status"`
 	CreatedAt   time.Time   `xorm:"'created_at' created" json:"created_at"`
 	UpdatedAt   time.Time   `xorm:"'updated_at' updated" json:"updated_at"`
 	Waypoints   []*Waypoint `xorm:"-" json:"waypoints,omitempty"` // 关联途径点（不存数据库）
@@ -90,10 +75,9 @@ func (Waypoint) TableName() string {
 
 // Coordinator 计调人员
 type Coordinator struct {
-	ID     int    `xorm:"'id' pk autoincr" json:"id"`
-	Name   string `xorm:"'name' notnull" json:"name" binding:"required"`
-	Phone  string `xorm:"'phone'" json:"phone"`
-	Status string `xorm:"'status' default 'active'" json:"status"`
+	ID    int    `xorm:"'id' pk autoincr" json:"id"`
+	Name  string `xorm:"'name' notnull" json:"name" binding:"required"`
+	Phone string `xorm:"'phone'" json:"phone"`
 }
 
 func (Coordinator) TableName() string {
@@ -113,7 +97,6 @@ type TourGroup struct {
 	GuideName     string    `xorm:"'guide_name'" json:"guide_name"`
 	GuidePhone    string    `xorm:"'guide_phone'" json:"guide_phone"`
 	PeopleCount   int       `xorm:"'people_count' default 0" json:"people_count"` // 人数
-	Status        string    `xorm:"'status' default 'planned'" json:"status"`     // planned, confirmed, ongoing, completed, cancelled
 	Remark        string    `xorm:"'remark' text" json:"remark"`
 	CreatedAt     time.Time `xorm:"'created_at' created" json:"created_at"`
 	UpdatedAt     time.Time `xorm:"'updated_at' updated" json:"updated_at"`
@@ -164,9 +147,6 @@ type RoomBooking struct {
 	CheckInDate       Date      `xorm:"'check_in_date' notnull" json:"check_in_date"`
 	CheckOutDate      Date      `xorm:"'check_out_date' notnull" json:"check_out_date"`
 	Status            string    `xorm:"'status' default 'confirmed'" json:"status"` // confirmed, cancelled, completed
-	ConfirmationNo    string    `xorm:"'confirmation_no'" json:"confirmation_no"`   // 酒店确认号
-	ContactPerson     string    `xorm:"'contact_person'" json:"contact_person"`
-	ContactPhone      string    `xorm:"'contact_phone'" json:"contact_phone"`
 	Remark            string    `xorm:"'remark'" json:"remark"`
 	CreatedAt         time.Time `xorm:"'created_at' created" json:"created_at"`
 	UpdatedAt         time.Time `xorm:"'updated_at' updated" json:"updated_at"`

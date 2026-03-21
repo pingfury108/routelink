@@ -140,7 +140,7 @@ func NewAIFormAssistServiceFromEnv() *AIFormAssistService {
 				AllowedFields: []string{
 					"hotel_id", "hotel_name",
 					"room_type_id", "room_type_name",
-					"room_count", "price_per_night", "confirmation_no", "contact_person", "contact_phone", "remark", "status",
+					"room_count", "price_per_night", "remark", "status",
 				},
 				Required:     []string{"hotel_id", "room_type_id", "room_count"},
 				Instructions: "提取预订信息。status 限定 confirmed/cancelled/completed。",

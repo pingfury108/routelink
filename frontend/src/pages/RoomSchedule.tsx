@@ -29,22 +29,6 @@ const sumByDay = (dayData: DailyHotelNeed[]) => {
   )
 }
 
-const statusBadgeMap: Record<string, string> = {
-  planned: 'badge-ghost',
-  confirmed: 'badge-primary',
-  ongoing: 'badge-info',
-  completed: 'badge-success',
-  cancelled: 'badge-error',
-}
-
-const statusLabelMap: Record<string, string> = {
-  planned: '计划中',
-  confirmed: '已确认',
-  ongoing: '进行中',
-  completed: '已完成',
-  cancelled: '已取消',
-}
-
 export function RoomSchedule() {
   const [month, setMonth] = useState(getCurrentMonth)
   const [city, setCity] = useState('')
@@ -227,9 +211,6 @@ export function RoomSchedule() {
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className={`badge whitespace-nowrap ${statusBadgeMap[group.status] || 'badge-ghost'}`}>
-                            {statusLabelMap[group.status] || group.status}
-                          </span>
                           <span className="badge badge-outline whitespace-nowrap">总需 {group.total_rooms}</span>
                           <span className="badge badge-success badge-outline whitespace-nowrap">已订 {group.booked_rooms}</span>
                           <span className={`badge badge-outline whitespace-nowrap ${group.pending_rooms > 0 ? 'badge-warning' : ''}`}>

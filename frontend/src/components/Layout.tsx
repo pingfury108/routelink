@@ -9,6 +9,7 @@ export function Layout() {
     { to: '/coordinators', label: '计调' },
     { to: '/tour-groups', label: '旅行团' },
     { to: '/room-schedule', label: '房间调度' },
+    { to: '/booking-stats', label: '订房统计' },
   ]
 
   const handleLogout = () => {

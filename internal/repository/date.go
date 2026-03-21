@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// Date 日期类型（支持 YYYY-MM-DD 格式）
+// Date 日期类型（只存储 YYYY-MM-DD，截断时间部分）
 type Date struct {
 	time.Time
 }
@@ -30,7 +30,7 @@ func (d *Date) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// MarshalJSON 序列化为 JSON 字符串
+// MarshalJSON 序列化为 JSON 字符串（YYYY-MM-DD）
 func (d Date) MarshalJSON() ([]byte, error) {
 	if d.IsZero() {
 		return []byte("null"), nil
@@ -43,7 +43,8 @@ func (d Date) Value() (driver.Value, error) {
 	if d.IsZero() {
 		return nil, nil
 	}
-	return d.Time, nil
+	// 只存储日期部分
+	return d.Format("2006-01-02"), nil
 }
 
 // Scan 实现 sql.Scanner 接口（从数据库读取）
@@ -54,19 +55,20 @@ func (d *Date) Scan(value interface{}) error {
 	}
 	switch v := value.(type) {
 	case time.Time:
-		d.Time = v
+		// 截断为日期部分
+		d.Time = time.Date(v.Year(), v.Month(), v.Day(), 0, 0, 0, 0, time.UTC)
 	case string:
+		// 尝试解析日期部分（截断时间）
+		if len(v) >= 10 {
+			v = v[:10] // 取 "2006-01-02" 部分
+		}
 		parsed, err := time.Parse("2006-01-02", v)
 		if err != nil {
 			return err
 		}
 		d.Time = parsed
 	case []byte:
-		parsed, err := time.Parse("2006-01-02", string(v))
-		if err != nil {
-			return err
-		}
-		d.Time = parsed
+		return d.Scan(string(v))
 	default:
 		return fmt.Errorf("cannot scan type %T into Date", value)
 	}

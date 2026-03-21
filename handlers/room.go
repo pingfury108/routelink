@@ -128,15 +128,12 @@ func (h *RoomHandler) GetBooking(c *gin.Context) {
 func (h *RoomHandler) UpdateBooking(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("id"))
 	var req struct {
-		HotelID        *int    `json:"hotel_id"`
-		RoomTypeID     *int    `json:"room_type_id"`
-		RoomCount      *int    `json:"room_count"`
-		PricePerNight  *int    `json:"price_per_night"`
-		ConfirmationNo *string `json:"confirmation_no"`
-		ContactPerson  *string `json:"contact_person"`
-		ContactPhone   *string `json:"contact_phone"`
-		Remark         *string `json:"remark"`
-		Status         *string `json:"status"`
+		HotelID       *int    `json:"hotel_id"`
+		RoomTypeID    *int    `json:"room_type_id"`
+		RoomCount     *int    `json:"room_count"`
+		PricePerNight *int    `json:"price_per_night"`
+		Remark        *string `json:"remark"`
+		Status        *string `json:"status"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -144,15 +141,12 @@ func (h *RoomHandler) UpdateBooking(c *gin.Context) {
 	}
 
 	if err := h.service.UpdateBooking(id, services.BookingPatch{
-		HotelID:        req.HotelID,
-		RoomTypeID:     req.RoomTypeID,
-		RoomCount:      req.RoomCount,
-		PricePerNight:  req.PricePerNight,
-		ConfirmationNo: req.ConfirmationNo,
-		ContactPerson:  req.ContactPerson,
-		ContactPhone:   req.ContactPhone,
-		Remark:         req.Remark,
-		Status:         req.Status,
+		HotelID:       req.HotelID,
+		RoomTypeID:    req.RoomTypeID,
+		RoomCount:     req.RoomCount,
+		PricePerNight: req.PricePerNight,
+		Remark:        req.Remark,
+		Status:        req.Status,
 	}); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

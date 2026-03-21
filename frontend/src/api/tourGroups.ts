@@ -2,7 +2,6 @@ import { api } from './client'
 import type { TourGroup, RoomRequirement } from './types'
 
 export interface TourGroupListParams {
-  status?: string
   route_id?: number
   coordinator_id?: number
   page?: number
@@ -31,9 +30,6 @@ export const tourGroupsApi = {
 
   update: (id: number, data: Partial<TourGroup>) =>
     api.put<TourGroup>(`/tour-groups/${id}`, data),
-
-  updateStatus: (id: number, status: TourGroup['status']) =>
-    api.put<void>(`/tour-groups/${id}/status`, { status }),
 
   delete: (id: number) =>
     api.delete<void>(`/tour-groups/${id}`),

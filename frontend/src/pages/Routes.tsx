@@ -17,7 +17,6 @@ export function RoutesPage() {
   const getDefaultFormData = () => ({
     name: '',
     description: '',
-    status: 'active',
     waypoints: [{ city: '', day_num: 1, nights: 1, sort_order: 0 }] as Waypoint[],
   })
   const [formData, setFormData] = useState(getDefaultFormData)
@@ -60,7 +59,6 @@ export function RoutesPage() {
         await routesApi.update(editingRoute.id, {
           name: formData.name,
           description: formData.description,
-          status: formData.status,
         })
         await routesApi.updateWaypoints(editingRoute.id, normalizedWaypoints)
       } else {
@@ -68,7 +66,6 @@ export function RoutesPage() {
         await routesApi.create({
           name: formData.name,
           description: formData.description,
-          status: formData.status,
           waypoints: normalizedWaypoints,
         })
       }
@@ -87,7 +84,6 @@ export function RoutesPage() {
       setFormData({
         name: latestRoute.name,
         description: latestRoute.description || '',
-        status: latestRoute.status || 'active',
         waypoints: latestRoute.waypoints?.length
           ? latestRoute.waypoints.map((wp, i) => ({
               city: wp.city,
@@ -111,18 +107,6 @@ export function RoutesPage() {
     } catch (err) {
       toast('加载路线详情失败', 'error')
     }
-  }
-
-  const getStatusText = (status: string) => {
-    if (status === 'active') return '启用'
-    if (status === 'inactive') return '停用'
-    return status || '-'
-  }
-
-  const getStatusBadgeClass = (status: string) => {
-    if (status === 'active') return 'badge-success'
-    if (status === 'inactive') return 'badge-ghost'
-    return 'badge-ghost'
   }
 
   const handleCreate = () => {
@@ -177,7 +161,6 @@ export function RoutesPage() {
         ...prev,
         ...(typeof values.name === 'string' ? { name: values.name } : {}),
         ...(typeof values.description === 'string' ? { description: values.description } : {}),
-        ...(typeof values.status === 'string' ? { status: values.status } : {}),
       }
 
       if (Array.isArray(values.waypoints)) {
@@ -228,7 +211,6 @@ export function RoutesPage() {
                 <th>描述</th>
                 <th>天数</th>
                 <th>途径城市</th>
-                <th>状态</th>
                 <th>操作</th>
               </tr>
             </thead>
@@ -247,11 +229,6 @@ export function RoutesPage() {
                         <span className="badge badge-sm badge-ghost">+{route.waypoints!.length - 3}</span>
                       )}
                     </div>
-                  </td>
-                  <td>
-                    <span className={`badge whitespace-nowrap ${getStatusBadgeClass(route.status)}`}>
-                      {getStatusText(route.status)}
-                    </span>
                   </td>
                   <td>
                     <div className="flex flex-wrap gap-2">
@@ -310,20 +287,6 @@ export function RoutesPage() {
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 />
               </div>
-
-              {editingRoute && (
-                <div className="form-control">
-                  <label className="label"><span className="label-text">状态</span></label>
-                  <select
-                    className="select select-bordered"
-                    value={formData.status}
-                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  >
-                    <option value="active">启用</option>
-                    <option value="inactive">停用</option>
-                  </select>
-                </div>
-              )}
 
               <div className="divider">途径点</div>
 
@@ -405,9 +368,6 @@ export function RoutesPage() {
             <h3 className="font-bold text-lg">{showDetail.name}</h3>
             <p className="text-sm text-base-content/70 mt-2">{showDetail.description || '-'}</p>
             <div className="mt-3 flex gap-2 flex-wrap">
-              <span className={`badge whitespace-nowrap ${getStatusBadgeClass(showDetail.status)}`}>
-                {getStatusText(showDetail.status)}
-              </span>
               <span className="badge badge-ghost whitespace-nowrap">总天数 {showDetail.total_days} 天</span>
               <span className="badge badge-ghost whitespace-nowrap">途径点 {showDetail.waypoints?.length || 0} 个</span>
             </div>

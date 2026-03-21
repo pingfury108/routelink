@@ -150,34 +150,3 @@ func (h *HotelHandler) DeleteRoomType(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, gin.H{"message": "deleted"})
 }
-
-// GetSeasonalPrices 获取房型季节性价格
-func (h *HotelHandler) GetSeasonalPrices(c *gin.Context) {
-	roomTypeID, _ := strconv.Atoi(c.Param("roomTypeId"))
-	prices, err := h.service.GetSeasonalPrices(roomTypeID)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"data": prices})
-}
-
-// SetSeasonalPrice 设置季节性价格
-func (h *HotelHandler) SetSeasonalPrice(c *gin.Context) {
-	roomTypeID, _ := strconv.Atoi(c.Param("roomTypeId"))
-	var req struct {
-		Month int `json:"month" binding:"required,min=1,max=12"`
-		Price int `json:"price" binding:"required"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	if err := h.service.SetSeasonalPrice(roomTypeID, req.Month, req.Price); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "price set"})
-}

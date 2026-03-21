@@ -1,5 +1,5 @@
 import { api } from './client'
-import type { Hotel, RoomType, SeasonalPrice } from './types'
+import type { Hotel, RoomType } from './types'
 
 export interface HotelListParams {
   city?: string
@@ -43,11 +43,4 @@ export const hotelsApi = {
 
   deleteRoomType: (roomTypeId: number) =>
     api.delete<void>(`/hotels/room-types/${roomTypeId}`),
-
-  // 季节价格
-  getSeasonalPrices: (roomTypeId: number) =>
-    api.get<{ data: SeasonalPrice[] }>(`/hotels/room-types/${roomTypeId}/prices`),
-
-  setSeasonalPrice: (roomTypeId: number, month: number, price: number) =>
-    api.post<void>(`/hotels/room-types/${roomTypeId}/prices`, { month, price }),
 }

@@ -20,13 +20,12 @@ func NewTourGroupHandler(service *services.TourGroupService) *TourGroupHandler {
 
 // ListTourGroups 获取旅行团列表
 func (h *TourGroupHandler) ListTourGroups(c *gin.Context) {
-	status := c.Query("status")
 	routeID, _ := strconv.Atoi(c.Query("route_id"))
 	coordinatorID, _ := strconv.Atoi(c.Query("coordinator_id"))
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
 
-	groups, total, err := h.service.ListTourGroups(status, routeID, coordinatorID, page, pageSize)
+	groups, total, err := h.service.ListTourGroups(routeID, coordinatorID, page, pageSize)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -83,25 +82,6 @@ func (h *TourGroupHandler) UpdateTourGroup(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, group)
-}
-
-// UpdateTourGroupStatus 更新旅行团状态
-func (h *TourGroupHandler) UpdateTourGroupStatus(c *gin.Context) {
-	id, _ := strconv.Atoi(c.Param("id"))
-	var req struct {
-		Status string `json:"status" binding:"required"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	if err := h.service.UpdateTourGroupStatus(id, req.Status); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "status updated"})
 }
 
 // DeleteTourGroup 删除旅行团

@@ -1,7 +1,6 @@
 package services
 
 import (
-	"fmt"
 	"routelink/internal/database"
 	"routelink/internal/repository"
 	"xorm.io/xorm"
@@ -19,7 +18,7 @@ func NewTourGroupService() *TourGroupService {
 }
 
 // ListTourGroups 获取旅行团列表
-func (s *TourGroupService) ListTourGroups(status string, routeID, coordinatorID, page, pageSize int) ([]*repository.TourGroup, int64, error) {
+func (s *TourGroupService) ListTourGroups(routeID, coordinatorID, page, pageSize int) ([]*repository.TourGroup, int64, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -29,11 +28,8 @@ func (s *TourGroupService) ListTourGroups(status string, routeID, coordinatorID,
 
 	buildQuery := func() *xorm.Session {
 		s := database.Engine.NewSession()
-		if status != "" {
-			s = s.Where("status = ?", status)
-		}
 		if routeID > 0 {
-			s = s.And("route_id = ?", routeID)
+			s = s.Where("route_id = ?", routeID)
 		}
 		if coordinatorID > 0 {
 			s = s.And("coordinator_id = ?", coordinatorID)
@@ -204,39 +200,6 @@ func (s *TourGroupService) generateRoomRequirements(session *xorm.Session, group
 // UpdateTourGroup 更新旅行团
 func (s *TourGroupService) UpdateTourGroup(group *repository.TourGroup) error {
 	_, err := database.Engine.ID(group.ID).Update(group)
-	return err
-}
-
-// UpdateTourGroupStatus 更新旅行团状态（允许人工在有效状态间切换）
-func (s *TourGroupService) UpdateTourGroupStatus(id int, nextStatus string) error {
-	group := &repository.TourGroup{}
-	has, err := database.Engine.ID(id).Get(group)
-	if err != nil {
-		return err
-	}
-	if !has {
-		return fmt.Errorf("tour group not found")
-	}
-
-	validStatuses := map[string]bool{
-		"planned":   true,
-		"confirmed": true,
-		"ongoing":   true,
-		"completed": true,
-		"cancelled": true,
-	}
-
-	if group.Status == nextStatus {
-		return nil
-	}
-
-	if !validStatuses[nextStatus] {
-		return fmt.Errorf("invalid status: %s", nextStatus)
-	}
-
-	_, err = database.Engine.ID(id).Cols("status").Update(&repository.TourGroup{
-		Status: nextStatus,
-	})
 	return err
 }
 

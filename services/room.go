@@ -29,15 +29,12 @@ type AvailableHotel struct {
 }
 
 type BookingPatch struct {
-	HotelID        *int
-	RoomTypeID     *int
-	RoomCount      *int
-	PricePerNight  *int
-	ConfirmationNo *string
-	ContactPerson  *string
-	ContactPhone   *string
-	Remark         *string
-	Status         *string
+	HotelID       *int
+	RoomTypeID    *int
+	RoomCount     *int
+	PricePerNight *int
+	Remark        *string
+	Status        *string
 }
 
 func NewRoomService() *RoomService {
@@ -366,17 +363,12 @@ func (s *RoomService) GetAvailableHotels(city string, date time.Time) ([]*Availa
 		return nil, err
 	}
 
-	month := int(date.Month())
 	roomTypeMap := make(map[int][]AvailableRoomType)
 	for _, rt := range roomTypes {
-		price, priceErr := s.hotelService.GetRoomTypePrice(rt.ID, month)
-		if priceErr != nil {
-			price = rt.BasePrice
-		}
 		roomTypeMap[rt.HotelID] = append(roomTypeMap[rt.HotelID], AvailableRoomType{
 			ID:    rt.ID,
 			Name:  rt.Name,
-			Price: price,
+			Price: rt.BasePrice,
 		})
 	}
 
@@ -394,14 +386,18 @@ func (s *RoomService) GetAvailableHotels(city string, date time.Time) ([]*Availa
 
 // CreateBooking 创建房间预订
 func (s *RoomService) CreateBooking(booking *repository.RoomBooking) error {
-	// 计算参考价，允许前端传入手工价覆盖
-	month := int(booking.CheckInDate.Month())
-	suggestedPrice, err := s.hotelService.GetRoomTypePrice(booking.RoomTypeID, month)
+	// 获取房型基础价格
+	rt := &repository.RoomType{}
+	has, err := database.Engine.ID(booking.RoomTypeID).Get(rt)
 	if err != nil {
 		return err
 	}
+	if !has {
+		return fmt.Errorf("room type not found")
+	}
 
-	finalPrice := suggestedPrice
+	// 使用基础价格，允许前端传入手工价覆盖
+	finalPrice := rt.BasePrice
 	if booking.PricePerNight > 0 {
 		finalPrice = booking.PricePerNight
 	}
@@ -508,18 +504,6 @@ func (s *RoomService) UpdateBooking(id int, patch BookingPatch) error {
 		update.PricePerNight = *patch.PricePerNight
 		cols = append(cols, "price_per_night")
 	}
-	if patch.ConfirmationNo != nil {
-		update.ConfirmationNo = *patch.ConfirmationNo
-		cols = append(cols, "confirmation_no")
-	}
-	if patch.ContactPerson != nil {
-		update.ContactPerson = *patch.ContactPerson
-		cols = append(cols, "contact_person")
-	}
-	if patch.ContactPhone != nil {
-		update.ContactPhone = *patch.ContactPhone
-		cols = append(cols, "contact_phone")
-	}
 	if patch.Remark != nil {
 		update.Remark = *patch.Remark
 		cols = append(cols, "remark")
@@ -541,12 +525,15 @@ func (s *RoomService) UpdateBooking(id int, patch BookingPatch) error {
 		if patch.PricePerNight != nil {
 			finalPrice = *patch.PricePerNight
 		} else if patch.RoomTypeID != nil {
-			month := int(current.CheckInDate.Month())
-			price, priceErr := s.hotelService.GetRoomTypePrice(nextRoomTypeID, month)
-			if priceErr != nil {
-				return priceErr
+			rt := &repository.RoomType{}
+			has, rtErr := database.Engine.ID(nextRoomTypeID).Get(rt)
+			if rtErr != nil {
+				return rtErr
 			}
-			finalPrice = price
+			if !has {
+				return fmt.Errorf("room type not found")
+			}
+			finalPrice = rt.BasePrice
 			update.PricePerNight = finalPrice
 			cols = append(cols, "price_per_night")
 		}

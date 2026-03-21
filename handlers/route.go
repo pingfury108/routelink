@@ -20,11 +20,10 @@ func NewRouteHandler(service *services.RouteService) *RouteHandler {
 
 // ListRoutes 获取路线列表
 func (h *RouteHandler) ListRoutes(c *gin.Context) {
-	status := c.Query("status") // 不传则查询所有状态
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
 
-	routes, total, err := h.service.ListRoutes(status, page, pageSize)
+	routes, total, err := h.service.ListRoutes(page, pageSize)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -54,7 +53,6 @@ func (h *RouteHandler) CreateRoute(c *gin.Context) {
 	var req struct {
 		Name        string                `json:"name" binding:"required"`
 		Description string                `json:"description"`
-		Status      string                `json:"status"`
 		Waypoints   []repository.Waypoint `json:"waypoints" binding:"required,dive"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -65,10 +63,6 @@ func (h *RouteHandler) CreateRoute(c *gin.Context) {
 	route := &repository.Route{
 		Name:        req.Name,
 		Description: req.Description,
-		Status:      req.Status,
-	}
-	if route.Status == "" {
-		route.Status = "active"
 	}
 
 	if err := h.service.CreateRoute(route, req.Waypoints); err != nil {

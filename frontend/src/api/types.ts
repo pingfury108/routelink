@@ -32,20 +32,12 @@ export interface AvailableHotel {
   room_types: AvailableRoomType[]
 }
 
-export interface SeasonalPrice {
-  id: number
-  room_type_id: number
-  month: number
-  price: number
-}
-
 // 路线
 export interface Route {
   id: number
   name: string
   description?: string
   total_days: number
-  status: string
   created_at: string
   updated_at: string
   waypoints?: Waypoint[]
@@ -66,7 +58,6 @@ export interface Coordinator {
   id: number
   name: string
   phone?: string
-  status: string
 }
 
 // 旅行团
@@ -82,7 +73,6 @@ export interface TourGroup {
   guide_name?: string
   guide_phone?: string
   people_count: number
-  status: 'planned' | 'confirmed' | 'ongoing' | 'completed' | 'cancelled'
   remark?: string
   route?: Route
   coordinator?: Coordinator
@@ -114,9 +104,6 @@ export interface RoomBooking {
   check_in_date: string
   check_out_date: string
   status: 'confirmed' | 'cancelled' | 'completed'
-  confirmation_no?: string
-  contact_person?: string
-  contact_phone?: string
   remark?: string
   hotel?: Hotel
   room_type?: RoomType
@@ -139,7 +126,6 @@ export interface DailyGroupRoomStatus {
   coordinator_id: number
   start_date: string
   end_date?: string
-  status: TourGroup['status']
   people_count: number
   remark?: string
   route?: Route
@@ -155,6 +141,24 @@ export interface DailyGroupRoomStatus {
     waypoint?: Waypoint
     bookings: RoomBooking[]
   }>
+}
+
+export type BookingStatsView = 'hotel' | 'group' | 'route'
+
+export interface BookingStatsRow {
+  dimension_id: number
+  dimension_name: string
+  booking_count: number
+  rooms: number
+  room_nights: number
+  amount: number
+}
+
+export interface BookingStatsTotal {
+  booking_count: number
+  rooms: number
+  room_nights: number
+  amount: number
 }
 
 export interface FormAssistOption {

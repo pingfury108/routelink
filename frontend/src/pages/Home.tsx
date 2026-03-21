@@ -7,6 +7,7 @@ export function Home() {
     { path: '/coordinators', title: '计调人员', desc: '管理计调人员信息', icon: '👥' },
     { path: '/tour-groups', title: '旅行团', desc: '管理旅行团及房间需求', icon: '🚌' },
     { path: '/room-schedule', title: '房间调度', desc: '日历视图查看房间预订情况', icon: '📅' },
+    { path: '/booking-stats', title: '订房统计', desc: '按酒店/团队/路线统计预订数据', icon: '📊' },
   ]
 
   return (

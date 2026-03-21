@@ -3,7 +3,6 @@ package services
 import (
 	"routelink/internal/database"
 	"routelink/internal/repository"
-	"xorm.io/xorm"
 )
 
 // RouteService 路线服务
@@ -14,7 +13,7 @@ func NewRouteService() *RouteService {
 }
 
 // ListRoutes 获取路线列表
-func (s *RouteService) ListRoutes(status string, page, pageSize int) ([]*repository.Route, int64, error) {
+func (s *RouteService) ListRoutes(page, pageSize int) ([]*repository.Route, int64, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -22,25 +21,13 @@ func (s *RouteService) ListRoutes(status string, page, pageSize int) ([]*reposit
 		pageSize = 20
 	}
 
-	buildQuery := func() *xorm.Session {
-		s := database.Engine.NewSession()
-		if status != "" {
-			s = s.Where("status = ?", status)
-		}
-		return s
-	}
-
-	countSession := buildQuery()
-	defer countSession.Close()
-	total, err := countSession.Count(&repository.Route{})
+	total, err := database.Engine.Count(&repository.Route{})
 	if err != nil {
 		return nil, 0, err
 	}
 
-	findSession := buildQuery()
-	defer findSession.Close()
 	var routes []*repository.Route
-	err = findSession.Limit(pageSize, (page-1)*pageSize).Find(&routes)
+	err = database.Engine.Limit(pageSize, (page-1)*pageSize).Find(&routes)
 	if err != nil {
 		return nil, 0, err
 	}

@@ -116,7 +116,6 @@ func runServer(c *cli.Context) error {
 	if err := database.SyncModels(
 		new(repository.Hotel),
 		new(repository.RoomType),
-		new(repository.SeasonalPrice),
 		new(repository.Route),
 		new(repository.Waypoint),
 		new(repository.Coordinator),
@@ -127,7 +126,6 @@ func runServer(c *cli.Context) error {
 		slog.Error("Failed to sync database models", "error", err)
 		return err
 	}
-
 	// 依赖注入
 	adminKey := c.String("admin-key")
 	authService := services.NewAuthService(adminKey)
@@ -136,6 +134,7 @@ func runServer(c *cli.Context) error {
 	coordinatorService := services.NewCoordinatorService()
 	tourGroupService := services.NewTourGroupService()
 	roomService := services.NewRoomService()
+	statsService := services.NewStatsService()
 	aiFormAssistService := services.NewAIFormAssistServiceFromEnv()
 	aiCfg := aiFormAssistService.Config()
 	slog.Info("AI form assist config",
@@ -150,6 +149,7 @@ func runServer(c *cli.Context) error {
 	coordinatorHandler := handlers.NewCoordinatorHandler(coordinatorService)
 	tourGroupHandler := handlers.NewTourGroupHandler(tourGroupService)
 	roomHandler := handlers.NewRoomHandler(roomService)
+	statsHandler := handlers.NewStatsHandler(statsService)
 	aiFormAssistHandler := handlers.NewAIFormAssistHandler(aiFormAssistService)
 
 	// 设置路由
@@ -175,8 +175,6 @@ func runServer(c *cli.Context) error {
 			hotels.POST("/:id/room-types", hotelHandler.CreateRoomType)
 			hotels.PUT("/room-types/:roomTypeId", hotelHandler.UpdateRoomType)
 			hotels.DELETE("/room-types/:roomTypeId", hotelHandler.DeleteRoomType)
-			hotels.GET("/room-types/:roomTypeId/prices", hotelHandler.GetSeasonalPrices)
-			hotels.POST("/room-types/:roomTypeId/prices", hotelHandler.SetSeasonalPrice)
 		}
 
 		// 路线路由
@@ -209,7 +207,6 @@ func runServer(c *cli.Context) error {
 			groups.POST("", tourGroupHandler.CreateTourGroup)
 			groups.GET("/:id", tourGroupHandler.GetTourGroup)
 			groups.PUT("/:id", tourGroupHandler.UpdateTourGroup)
-			groups.PUT("/:id/status", tourGroupHandler.UpdateTourGroupStatus)
 			groups.DELETE("/:id", tourGroupHandler.DeleteTourGroup)
 			groups.GET("/:id/room-requirements", tourGroupHandler.GetRoomRequirements)
 			groups.PUT("/room-requirements/:reqId", tourGroupHandler.UpdateRoomRequirement)
@@ -235,6 +232,13 @@ func runServer(c *cli.Context) error {
 		ai.Use(middleware.AuthMiddleware(authService))
 		{
 			ai.POST("/form-assist/parse", aiFormAssistHandler.Parse)
+		}
+
+		// 统计分析
+		stats := api.Group("/stats")
+		stats.Use(middleware.AuthMiddleware(authService))
+		{
+			stats.GET("/bookings", statsHandler.GetBookingStats)
 		}
 	}
 

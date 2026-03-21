@@ -222,17 +222,6 @@ export function TourGroupDetail() {
     setExpandedReqIds((prev) => ({ ...prev, [reqId]: !prev[reqId] }))
   }
 
-  const handleUpdateGroupStatus = async (status: TourGroup['status']) => {
-    if (!group) return
-    try {
-      await tourGroupsApi.updateStatus(group.id, status)
-      setGroup({ ...group, status })
-      toast('状态已更新', 'success')
-    } catch (err) {
-      toast('状态更新失败', 'error')
-    }
-  }
-
   const openEditGroupModal = () => {
     if (!group) return
     setGroupForm({
@@ -296,35 +285,6 @@ export function TourGroupDetail() {
       booked: '已预订',
     }
     return <span className={`badge whitespace-nowrap ${map[status] || 'badge-ghost'}`}>{label[status] || status}</span>
-  }
-
-  const getGroupStatusBadge = (status: string) => {
-    const map: Record<string, string> = {
-      planned: 'badge-ghost',
-      confirmed: 'badge-primary',
-      ongoing: 'badge-info',
-      completed: 'badge-success',
-      cancelled: 'badge-error',
-    }
-    const label: Record<string, string> = {
-      planned: '计划中',
-      confirmed: '已确认',
-      ongoing: '进行中',
-      completed: '已完成',
-      cancelled: '已取消',
-    }
-    return <span className={`badge whitespace-nowrap ${map[status] || 'badge-ghost'}`}>{label[status] || status}</span>
-  }
-
-  const getGroupStatusLabel = (status: TourGroup['status']) => {
-    const label: Record<TourGroup['status'], string> = {
-      planned: '计划中',
-      confirmed: '已确认',
-      ongoing: '进行中',
-      completed: '已完成',
-      cancelled: '已取消',
-    }
-    return label[status]
   }
 
   const formatDateCN = (date: string) => {
@@ -456,7 +416,6 @@ export function TourGroupDetail() {
               <p className="text-base-content/70">{group.route?.name}</p>
             </div>
             <div className="space-y-2 md:text-right">
-              {getGroupStatusBadge(group.status)}
               <div className="flex flex-wrap gap-2 md:justify-end">
                 <button
                   className="btn btn-sm btn-outline w-full sm:w-auto"
@@ -464,17 +423,6 @@ export function TourGroupDetail() {
                 >
                   编辑团队信息
                 </button>
-                <select
-                  className="select select-bordered select-sm w-full sm:w-auto sm:min-w-36"
-                  value={group.status}
-                  onChange={(e) => handleUpdateGroupStatus(e.target.value as TourGroup['status'])}
-                >
-                  <option value="planned">{getGroupStatusLabel('planned')}</option>
-                  <option value="confirmed">{getGroupStatusLabel('confirmed')}</option>
-                  <option value="ongoing">{getGroupStatusLabel('ongoing')}</option>
-                  <option value="completed">{getGroupStatusLabel('completed')}</option>
-                  <option value="cancelled">{getGroupStatusLabel('cancelled')}</option>
-                </select>
               </div>
             </div>
           </div>

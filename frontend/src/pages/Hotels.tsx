@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { hotelsApi, type Hotel, type RoomType, type SeasonalPrice } from '../api'
+import { hotelsApi, type Hotel, type RoomType } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
@@ -17,15 +17,11 @@ export function Hotels() {
   const [editingHotel, setEditingHotel] = useState<Hotel | null>(null)
   const [showDetail, setShowDetail] = useState<Hotel | null>(null)
   const [roomTypes, setRoomTypes] = useState<RoomType[]>([])
-  const [seasonalPrices, setSeasonalPrices] = useState<SeasonalPrice[]>([])
-  const [selectedRoomTypeId, setSelectedRoomTypeId] = useState<number | null>(null)
   const [editingRoomType, setEditingRoomType] = useState<RoomType | null>(null)
 
   const [formData, setFormData] = useState({ ...defaultFormData })
   const [rtForm, setRtForm] = useState({ ...defaultRtForm })
   const [showRtForm, setShowRtForm] = useState(false)
-
-  const [priceForm, setPriceForm] = useState({ month: 1, price: 0 })
 
   const [showBatchRtModal, setShowBatchRtModal] = useState(false)
   const [batchRtForm, setBatchRtForm] = useState({ ...defaultRtForm })
@@ -55,16 +51,6 @@ export function Hotels() {
       setRoomTypes((res as any).data || [])
     } catch (err) {
       console.error('Failed to load room types:', err)
-    }
-  }
-
-  const loadSeasonalPrices = async (roomTypeId: number) => {
-    try {
-      const res = await hotelsApi.getSeasonalPrices(roomTypeId)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      setSeasonalPrices((res as any).data || [])
-    } catch (err) {
-      console.error('Failed to load prices:', err)
     }
   }
 
@@ -115,25 +101,8 @@ export function Hotels() {
   const openDetail = async (hotel: Hotel) => {
     setShowDetail(hotel)
     await loadRoomTypes(hotel.id)
-    setSelectedRoomTypeId(null)
-    setSeasonalPrices([])
     setShowRtForm(false)
     setEditingRoomType(null)
-  }
-
-  const selectRoomType = async (roomTypeId: number) => {
-    setSelectedRoomTypeId(roomTypeId)
-    await loadSeasonalPrices(roomTypeId)
-  }
-
-  const handleSetPrice = async () => {
-    if (!selectedRoomTypeId) return
-    try {
-      await hotelsApi.setSeasonalPrice(selectedRoomTypeId, priceForm.month, priceForm.price)
-      await loadSeasonalPrices(selectedRoomTypeId)
-    } catch (err) {
-      toast('设置失败', 'error')
-    }
   }
 
   // 房型 CRUD
@@ -168,13 +137,9 @@ export function Hotels() {
 
   const handleDeleteRt = async (rtId: number) => {
     if (!showDetail) return
-    if (!await confirm({ message: '删除房型将同时删除其季节价格，确定？', danger: true })) return
+    if (!await confirm({ message: '确定删除该房型？', danger: true })) return
     try {
       await hotelsApi.deleteRoomType(rtId)
-      if (selectedRoomTypeId === rtId) {
-        setSelectedRoomTypeId(null)
-        setSeasonalPrices([])
-      }
       await loadRoomTypes(showDetail.id)
     } catch (err) {
       toast('删除失败', 'error')
@@ -206,14 +171,6 @@ export function Hotels() {
       ...(typeof values.base_price === 'number' ? { base_price: values.base_price } : {}),
       ...(typeof values.capacity === 'number' ? { capacity: values.capacity } : {}),
       ...(typeof values.description === 'string' ? { description: values.description } : {}),
-    }))
-  }
-
-  const applySeasonalPriceAIForm = (values: Record<string, unknown>) => {
-    setPriceForm((prev) => ({
-      ...prev,
-      ...(typeof values.month === 'number' ? { month: values.month } : {}),
-      ...(typeof values.price === 'number' ? { price: values.price } : {}),
     }))
   }
 
@@ -439,18 +396,12 @@ export function Hotels() {
                   </thead>
                   <tbody>
                     {roomTypes.map((rt) => (
-                      <tr
-                        key={rt.id}
-                        className={selectedRoomTypeId === rt.id ? 'bg-primary/10' : ''}
-                      >
+                      <tr key={rt.id}>
                         <td>{rt.name}</td>
                         <td>¥{(rt.base_price / 100).toFixed(2)}</td>
                         <td>{rt.capacity}人</td>
                         <td>
                           <div className="flex flex-wrap gap-1">
-                            <button className="btn btn-xs btn-ghost" onClick={() => selectRoomType(rt.id)}>
-                              价格
-                            </button>
                             <button className="btn btn-xs btn-ghost btn-primary" onClick={() => openEditRtForm(rt)}>
                               编辑
                             </button>
@@ -517,48 +468,6 @@ export function Hotels() {
                 </button>
               )}
 
-              {/* 季节价格设置 */}
-              {selectedRoomTypeId && (
-                <div className="bg-base-200 p-4 rounded-lg">
-                  <h4 className="font-medium mb-2">
-                    季节价格 - {roomTypes.find(r => r.id === selectedRoomTypeId)?.name}
-                  </h4>
-                  <AIFormAssist
-                    formType="seasonal_price_set"
-                    onApply={applySeasonalPriceAIForm}
-                  />
-                  <div className="flex flex-col sm:flex-row gap-2 mb-4">
-                    <select
-                      className="select select-sm select-bordered"
-                      value={priceForm.month}
-                      onChange={(e) => setPriceForm({ ...priceForm, month: parseInt(e.target.value) })}
-                    >
-                      {Array.from({ length: 12 }, (_, i) => (
-                        <option key={i + 1} value={i + 1}>{i + 1}月</option>
-                      ))}
-                    </select>
-                    <input
-                      type="number"
-                      className="input input-sm input-bordered"
-                      placeholder="价格(分)"
-                      value={priceForm.price}
-                      onChange={(e) => setPriceForm({ ...priceForm, price: parseInt(e.target.value) || 0 })}
-                    />
-                    <button className="btn btn-sm btn-primary" onClick={handleSetPrice}>
-                      设置
-                    </button>
-                  </div>
-
-                  {/* 已设置的价格 */}
-                  <div className="grid grid-cols-2 md:grid-cols-6 gap-2">
-                    {seasonalPrices.map((sp) => (
-                      <div key={sp.month} className="badge badge-outline">
-                        {sp.month}月: ¥{(sp.price / 100).toFixed(0)}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
 
             <div className="modal-action">

@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { tourGroupsApi, roomsApi, coordinatorsApi, type AvailableHotel, type TourGroup, type RoomRequirement, type Coordinator } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
@@ -65,6 +65,23 @@ export function TourGroupDetail() {
       loadCoordinators()
     }
   }, [groupId])
+
+  // 当团队人数和需求草稿都就绪后，对 room_count=0 的条目自动填入 ceil(人数/2)
+  useEffect(() => {
+    if (!group || group.people_count <= 0) return
+    const suggested = Math.ceil(group.people_count / 2)
+    setReqDrafts((prev) => {
+      const next = { ...prev }
+      let changed = false
+      Object.entries(next).forEach(([k, v]) => {
+        if (v.room_count === 0) {
+          next[Number(k)] = { ...v, room_count: suggested }
+          changed = true
+        }
+      })
+      return changed ? next : prev
+    })
+  }, [group, requirements])
 
   const loadGroup = async () => {
     try {
@@ -562,7 +579,7 @@ export function TourGroupDetail() {
                             />
                           </td>
                           <td>{getStatusBadge(req.status)}</td>
-                          <td className="bg-base-200">
+                          <td className="border-l border-base-300">
                             <select
                               className="select select-bordered select-sm w-32"
                               value={draft.hotel_id}
@@ -581,7 +598,7 @@ export function TourGroupDetail() {
                               ))}
                             </select>
                           </td>
-                          <td className="bg-base-200">
+                          <td>
                             <select
                               className="select select-bordered select-sm w-32"
                               value={draft.room_type_id}
@@ -603,7 +620,7 @@ export function TourGroupDetail() {
                               ))}
                             </select>
                           </td>
-                          <td className="bg-base-200">
+                          <td>
                           <input
                             type="number"
                             className="input input-bordered input-sm w-16"
@@ -612,7 +629,7 @@ export function TourGroupDetail() {
                             min={1}
                           />
                           </td>
-                          <td className="bg-base-200">
+                          <td>
                           <input
                             type="number"
                             className="input input-bordered input-sm w-20"
@@ -621,7 +638,7 @@ export function TourGroupDetail() {
                             min={0}
                           />
                         </td>
-                        <td className="bg-base-200">
+                        <td>
                           <div className="flex flex-col items-center gap-1 min-w-28">
                             <button
                               className="btn btn-xs btn-primary w-28 justify-center whitespace-nowrap"

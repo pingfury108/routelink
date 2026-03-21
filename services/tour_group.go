@@ -185,7 +185,7 @@ func (s *TourGroupService) generateRoomRequirements(session *xorm.Session, group
 			TourGroupID: group.ID,
 			WaypointID:  wp.ID,
 			StayDate:    checkInDate,
-			RoomCount:   0, // 默认0，需要计调填写
+			RoomCount:   (group.PeopleCount + 1) / 2, // ceil(人数/2)，标间2人/间
 			Status:      "pending",
 		}
 

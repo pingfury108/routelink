@@ -21,11 +21,10 @@ func NewHotelHandler(service *services.HotelService) *HotelHandler {
 // ListHotels 获取酒店列表
 func (h *HotelHandler) ListHotels(c *gin.Context) {
 	city := c.Query("city")
-	status := c.Query("status")
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	pageSize, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
 
-	hotels, total, err := h.service.ListHotels(city, status, page, pageSize)
+	hotels, total, err := h.service.ListHotels(city, page, pageSize)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

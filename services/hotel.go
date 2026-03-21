@@ -15,7 +15,7 @@ func NewHotelService() *HotelService {
 }
 
 // ListHotels 获取酒店列表
-func (s *HotelService) ListHotels(city, status string, page, pageSize int) ([]*repository.Hotel, int64, error) {
+func (s *HotelService) ListHotels(city string, page, pageSize int) ([]*repository.Hotel, int64, error) {
 	if page < 1 {
 		page = 1
 	}
@@ -27,9 +27,6 @@ func (s *HotelService) ListHotels(city, status string, page, pageSize int) ([]*r
 		s := database.Engine.NewSession()
 		if city != "" {
 			s = s.Where("city = ?", city)
-		}
-		if status != "" {
-			s = s.And("status = ?", status)
 		}
 		return s
 	}
@@ -66,7 +63,7 @@ func (s *HotelService) CreateHotel(hotel *repository.Hotel) error {
 
 // UpdateHotel 更新酒店
 func (s *HotelService) UpdateHotel(hotel *repository.Hotel) error {
-	_, err := database.Engine.ID(hotel.ID).Cols("name", "city", "address", "contact_name", "contact_phone", "status").Update(hotel)
+	_, err := database.Engine.ID(hotel.ID).Cols("name", "city", "address", "contact_name", "contact_phone").Update(hotel)
 	return err
 }
 

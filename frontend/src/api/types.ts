@@ -6,7 +6,6 @@ export interface Hotel {
   address?: string
   contact_name?: string
   contact_phone?: string
-  status: string
   created_at: string
   updated_at: string
 }

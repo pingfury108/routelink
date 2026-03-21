@@ -5,7 +5,7 @@ import { useToast } from '../components/Toast'
 import { useConfirm } from '../components/ConfirmDialog'
 import { AIFormAssist } from '../components/AIFormAssist'
 
-const defaultFormData = { name: '', city: '', address: '', contact_name: '', contact_phone: '', status: 'active' }
+const defaultFormData = { name: '', city: '', address: '', contact_name: '', contact_phone: '' }
 const defaultRtForm = { name: '', base_price: 0, capacity: 2, description: '' }
 
 export function Hotels() {
@@ -83,7 +83,6 @@ export function Hotels() {
       address: hotel.address || '',
       contact_name: hotel.contact_name || '',
       contact_phone: hotel.contact_phone || '',
-      status: hotel.status,
     })
     setShowModal(true)
   }
@@ -160,7 +159,6 @@ export function Hotels() {
       ...(typeof values.address === 'string' ? { address: values.address } : {}),
       ...(typeof values.contact_name === 'string' ? { contact_name: values.contact_name } : {}),
       ...(typeof values.contact_phone === 'string' ? { contact_phone: values.contact_phone } : {}),
-      ...(typeof values.status === 'string' ? { status: values.status } : {}),
     }))
   }
 
@@ -252,7 +250,6 @@ export function Hotels() {
                 <th>地址</th>
                 <th>联系人</th>
                 <th>联系电话</th>
-                <th>状态</th>
                 <th>操作</th>
               </tr>
             </thead>
@@ -264,11 +261,6 @@ export function Hotels() {
                   <td>{hotel.address || '-'}</td>
                   <td>{hotel.contact_name || '-'}</td>
                   <td>{hotel.contact_phone || '-'}</td>
-                  <td>
-                    <span className={`badge whitespace-nowrap ${hotel.status === 'active' ? 'badge-success' : 'badge-ghost'}`}>
-                      {hotel.status === 'active' ? '正常' : '停用'}
-                    </span>
-                  </td>
                   <td>
                     <div className="flex flex-wrap gap-2">
                       <button className="btn btn-xs btn-ghost" onClick={() => openDetail(hotel)}>
@@ -350,19 +342,6 @@ export function Hotels() {
                   />
                 </div>
               </div>
-              {editingHotel && (
-                <div className="form-control">
-                  <label className="label"><span className="label-text">状态</span></label>
-                  <select
-                    className="select select-bordered"
-                    value={formData.status}
-                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  >
-                    <option value="active">启用</option>
-                    <option value="inactive">停用</option>
-                  </select>
-                </div>
-              )}
               <div className="modal-action">
                 <button type="button" className="btn" onClick={closeModal}>取消</button>
                 <button type="submit" className="btn btn-primary">{editingHotel ? '更新' : '保存'}</button>

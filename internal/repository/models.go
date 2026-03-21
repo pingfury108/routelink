@@ -14,7 +14,6 @@ type Hotel struct {
 	Address      string    `xorm:"'address'" json:"address"`
 	ContactName  string    `xorm:"'contact_name'" json:"contact_name"`
 	ContactPhone string    `xorm:"'contact_phone'" json:"contact_phone"`
-	Status       string    `xorm:"'status' default 'active'" json:"status"` // active, inactive
 	CreatedAt    time.Time `xorm:"'created_at' created" json:"created_at"`
 	UpdatedAt    time.Time `xorm:"'updated_at' updated" json:"updated_at"`
 }

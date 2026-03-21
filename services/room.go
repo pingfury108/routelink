@@ -341,7 +341,7 @@ func (s *RoomService) GetDailyGroupStatus(date time.Time, cityFilter string) ([]
 func (s *RoomService) GetAvailableHotels(city string, date time.Time) ([]*AvailableHotel, error) {
 	// 获取该城市所有酒店
 	var hotels []*repository.Hotel
-	err := database.Engine.Where("city = ? AND status = ?", city, "active").Find(&hotels)
+	err := database.Engine.Where("city = ?", city).Find(&hotels)
 	if err != nil {
 		return nil, err
 	}

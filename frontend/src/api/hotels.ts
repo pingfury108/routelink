@@ -3,7 +3,6 @@ import type { Hotel, RoomType } from './types'
 
 export interface HotelListParams {
   city?: string
-  status?: string
   page?: number
   page_size?: number
 }

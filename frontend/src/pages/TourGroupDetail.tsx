@@ -37,6 +37,7 @@ export function TourGroupDetail() {
   const [hotelNoticeText, setHotelNoticeText] = useState('')
   const [groupForm, setGroupForm] = useState({
     group_code: '',
+    start_date: '',
     coordinator_id: 0,
     driver_name: '',
     driver_phone: '',
@@ -304,6 +305,7 @@ export function TourGroupDetail() {
     if (!group) return
     setGroupForm({
       group_code: group.group_code || '',
+      start_date: group.start_date || '',
       coordinator_id: group.coordinator_id || 0,
       driver_name: group.driver_name || '',
       driver_phone: group.driver_phone || '',
@@ -319,6 +321,9 @@ export function TourGroupDetail() {
     e.preventDefault()
     if (!group) return
     try {
+      if (groupForm.start_date && groupForm.start_date !== group.start_date) {
+        await tourGroupsApi.reschedule(group.id, groupForm.start_date)
+      }
       await tourGroupsApi.update(group.id, {
         group_code: groupForm.group_code,
         coordinator_id: groupForm.coordinator_id,
@@ -331,6 +336,7 @@ export function TourGroupDetail() {
       })
       setShowEditGroupModal(false)
       loadGroup()
+      loadRequirements()
       toast('团队信息已更新', 'success')
     } catch (err) {
       toast('更新团队信息失败', 'error')
@@ -341,6 +347,7 @@ export function TourGroupDetail() {
     setGroupForm((prev) => ({
       ...prev,
       ...(typeof values.group_code === 'string' ? { group_code: values.group_code } : {}),
+      ...(typeof values.start_date === 'string' ? { start_date: values.start_date } : {}),
       ...(typeof values.coordinator_id === 'number' ? { coordinator_id: values.coordinator_id } : {}),
       ...(typeof values.driver_name === 'string' ? { driver_name: values.driver_name } : {}),
       ...(typeof values.driver_phone === 'string' ? { driver_phone: values.driver_phone } : {}),
@@ -880,6 +887,19 @@ export function TourGroupDetail() {
                   />
                 </div>
                 <div className="form-control">
+                  <label className="label"><span className="label-text">出发日期 *</span></label>
+                  <input
+                    type="date"
+                    className="input input-bordered"
+                    value={groupForm.start_date}
+                    onChange={(e) => setGroupForm({ ...groupForm, start_date: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="form-control">
                   <label className="label"><span className="label-text">计调</span></label>
                   <select
                     className="select select-bordered"
@@ -891,6 +911,16 @@ export function TourGroupDetail() {
                       <option key={c.id} value={c.id}>{c.name}</option>
                     ))}
                   </select>
+                </div>
+                <div className="form-control">
+                  <label className="label"><span className="label-text">人数</span></label>
+                  <input
+                    type="number"
+                    className="input input-bordered"
+                    value={groupForm.people_count}
+                    onChange={(e) => setGroupForm({ ...groupForm, people_count: Number(e.target.value) || 0 })}
+                    min={0}
+                  />
                 </div>
               </div>
 
@@ -934,17 +964,6 @@ export function TourGroupDetail() {
                     onChange={(e) => setGroupForm({ ...groupForm, guide_phone: e.target.value })}
                   />
                 </div>
-              </div>
-
-              <div className="form-control">
-                <label className="label"><span className="label-text">人数</span></label>
-                <input
-                  type="number"
-                  className="input input-bordered"
-                  value={groupForm.people_count}
-                  onChange={(e) => setGroupForm({ ...groupForm, people_count: Number(e.target.value) || 0 })}
-                  min={0}
-                />
               </div>
 
               <div className="form-control">

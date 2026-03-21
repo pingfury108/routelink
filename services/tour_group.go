@@ -1,8 +1,10 @@
 package services
 
 import (
+	"fmt"
 	"routelink/internal/database"
 	"routelink/internal/repository"
+	"time"
 	"xorm.io/xorm"
 )
 
@@ -197,10 +199,80 @@ func (s *TourGroupService) generateRoomRequirements(session *xorm.Session, group
 	return nil
 }
 
-// UpdateTourGroup 更新旅行团
+// UpdateTourGroup 更新旅行团（只更新基本信息字段，不触碰 route_id/start_date）
 func (s *TourGroupService) UpdateTourGroup(group *repository.TourGroup) error {
-	_, err := database.Engine.ID(group.ID).Update(group)
+	_, err := database.Engine.ID(group.ID).
+		Cols("group_code", "coordinator_id", "driver_name", "driver_phone", "guide_name", "guide_phone", "people_count", "remark").
+		Update(group)
 	return err
+}
+
+// RescheduleStartDate 修改出发日期并联动更新所有房间需求日期和预订日期
+func (s *TourGroupService) RescheduleStartDate(groupID int, newDateStr string) error {
+	newDate, err := time.Parse("2006-01-02", newDateStr)
+	if err != nil {
+		return fmt.Errorf("invalid date: %w", err)
+	}
+
+	session := database.Engine.NewSession()
+	defer session.Close()
+	if err := session.Begin(); err != nil {
+		return err
+	}
+
+	var group repository.TourGroup
+	if ok, err := session.ID(groupID).Get(&group); err != nil || !ok {
+		session.Rollback()
+		return fmt.Errorf("group not found")
+	}
+
+	delta := int(newDate.Sub(group.StartDate.Time).Hours() / 24)
+	if delta == 0 {
+		return nil
+	}
+
+	// 更新出发日期
+	group.StartDate = repository.Date{Time: newDate}
+	if _, err := session.ID(groupID).Cols("start_date").Update(&group); err != nil {
+		session.Rollback()
+		return err
+	}
+
+	// 加载该团所有房间需求
+	var reqs []*repository.RoomRequirement
+	if err := session.Where("tour_group_id = ?", groupID).Find(&reqs); err != nil {
+		session.Rollback()
+		return err
+	}
+
+	reqIDs := make([]int, 0, len(reqs))
+	for _, req := range reqs {
+		req.StayDate = repository.Date{Time: req.StayDate.AddDate(0, 0, delta)}
+		if _, err := session.ID(req.ID).Cols("stay_date").Update(req); err != nil {
+			session.Rollback()
+			return err
+		}
+		reqIDs = append(reqIDs, req.ID)
+	}
+
+	// 联动更新预订的入住/离店日期
+	if len(reqIDs) > 0 {
+		var bookings []*repository.RoomBooking
+		if err := session.In("room_requirement_id", reqIDs).Find(&bookings); err != nil {
+			session.Rollback()
+			return err
+		}
+		for _, b := range bookings {
+			b.CheckInDate = repository.Date{Time: b.CheckInDate.AddDate(0, 0, delta)}
+			b.CheckOutDate = repository.Date{Time: b.CheckOutDate.AddDate(0, 0, delta)}
+			if _, err := session.ID(b.ID).Cols("check_in_date", "check_out_date").Update(b); err != nil {
+				session.Rollback()
+				return err
+			}
+		}
+	}
+
+	return session.Commit()
 }
 
 // DeleteTourGroup 删除旅行团

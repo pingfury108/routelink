@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { ExportModal } from './ExportModal'
 
 export function Layout() {
   const navigate = useNavigate()
+  const [showExport, setShowExport] = useState(false)
   const navItems = [
     { to: '/', label: '首页' },
     { to: '/hotels', label: '酒店' },
@@ -63,12 +66,18 @@ export function Layout() {
           </ul>
         </div>
 
-        <div className="navbar-end">
+        <div className="navbar-end gap-1">
+          <button className="btn btn-ghost btn-sm" title="导出数据" onClick={() => setShowExport(true)}>
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+          </button>
           <button className="btn btn-ghost btn-sm" onClick={handleLogout}>
             退出
           </button>
         </div>
       </nav>
+      {showExport && <ExportModal onClose={() => setShowExport(false)} />}
 
       <main className="container mx-auto p-3 sm:p-4">
         <Outlet />

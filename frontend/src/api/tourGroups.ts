@@ -43,4 +43,7 @@ export const tourGroupsApi = {
 
   updateRoomRequirement: (reqId: number, data: { room_type_need?: string; room_count?: number; remark?: string }) =>
     api.put<void>(`/tour-groups/room-requirements/${reqId}`, data),
+
+  reschedule: (id: number, startDate: string) =>
+    api.put<void>(`/tour-groups/${id}/reschedule`, { start_date: startDate }),
 }

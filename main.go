@@ -210,6 +210,7 @@ func runServer(c *cli.Context) error {
 			groups.DELETE("/:id", tourGroupHandler.DeleteTourGroup)
 			groups.GET("/:id/room-requirements", tourGroupHandler.GetRoomRequirements)
 			groups.PUT("/room-requirements/:reqId", tourGroupHandler.UpdateRoomRequirement)
+			groups.PUT("/:id/reschedule", tourGroupHandler.RescheduleTourGroup)
 		}
 
 		// 房间调度路由

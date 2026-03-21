@@ -4,29 +4,33 @@ import type { BookingStatsRow, RoomBooking } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 import { useToast } from '../components/Toast'
 
-const todayISO = () => new Date().toISOString().slice(0, 10)
+const isoDate = (d: Date) => d.toISOString().slice(0, 10)
+
 const monthStartISO = () => {
   const now = new Date()
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
 }
+const monthEndISO = () => {
+  const now = new Date()
+  return isoDate(new Date(now.getFullYear(), now.getMonth() + 1, 0))
+}
 const lastMonthRange = () => {
   const now = new Date()
   const y = now.getFullYear()
-  const m = now.getMonth() // 0-based, so this is last month's index
-  const start = `${m === 0 ? y - 1 : y}-${String(m === 0 ? 12 : m).padStart(2, '0')}-01`
-  const lastDay = new Date(y, m, 0)
+  const m = now.getMonth()
   return {
-    start,
-    end: `${lastDay.getFullYear()}-${String(lastDay.getMonth() + 1).padStart(2, '0')}-${String(lastDay.getDate()).padStart(2, '0')}`,
+    start: `${m === 0 ? y - 1 : y}-${String(m === 0 ? 12 : m).padStart(2, '0')}-01`,
+    end: isoDate(new Date(y, m, 0)),
   }
 }
-
-const isoDate = (d: Date) => d.toISOString().slice(0, 10)
 
 const thisQuarterRange = () => {
   const now = new Date()
   const q = Math.floor(now.getMonth() / 3)
-  return { start: isoDate(new Date(now.getFullYear(), q * 3, 1)), end: todayISO() }
+  return {
+    start: isoDate(new Date(now.getFullYear(), q * 3, 1)),
+    end: isoDate(new Date(now.getFullYear(), q * 3 + 3, 0)),
+  }
 }
 
 const lastQuarterRange = () => {
@@ -35,13 +39,12 @@ const lastQuarterRange = () => {
   const y = now.getFullYear()
   const lq = q === 0 ? 3 : q - 1
   const ly = q === 0 ? y - 1 : y
-  const end = new Date(ly, lq * 3 + 3, 0)
-  return { start: isoDate(new Date(ly, lq * 3, 1)), end: isoDate(end) }
+  return { start: isoDate(new Date(ly, lq * 3, 1)), end: isoDate(new Date(ly, lq * 3 + 3, 0)) }
 }
 
 const thisYearRange = () => {
   const y = new Date().getFullYear()
-  return { start: `${y}-01-01`, end: todayISO() }
+  return { start: `${y}-01-01`, end: `${y}-12-31` }
 }
 
 const lastYearRange = () => {
@@ -55,7 +58,7 @@ const fmt = (fen: number) =>
 export function BookingStats() {
   const { toast } = useToast()
   const [startDate, setStartDate] = useState(monthStartISO)
-  const [endDate, setEndDate] = useState(todayISO)
+  const [endDate, setEndDate] = useState(monthEndISO)
   const [loading, setLoading] = useState(false)
 
   const [total, setTotal] = useState({ booking_count: 0, rooms: 0, room_nights: 0, amount: 0 })
@@ -102,7 +105,7 @@ export function BookingStats() {
 
   const setThisMonth = () => {
     setStartDate(monthStartISO())
-    setEndDate(todayISO())
+    setEndDate(monthEndISO())
   }
 
   const setRange = (r: { start: string; end: string }) => {

@@ -69,12 +69,31 @@ func (h *TourGroupHandler) CreateTourGroup(c *gin.Context) {
 // UpdateTourGroup 更新旅行团
 func (h *TourGroupHandler) UpdateTourGroup(c *gin.Context) {
 	id, _ := strconv.Atoi(c.Param("id"))
-	var group repository.TourGroup
-	if err := c.ShouldBindJSON(&group); err != nil {
+	var patch struct {
+		GroupCode     string `json:"group_code"`
+		CoordinatorID int    `json:"coordinator_id"`
+		DriverName    string `json:"driver_name"`
+		DriverPhone   string `json:"driver_phone"`
+		GuideName     string `json:"guide_name"`
+		GuidePhone    string `json:"guide_phone"`
+		PeopleCount   int    `json:"people_count"`
+		Remark        string `json:"remark"`
+	}
+	if err := c.ShouldBindJSON(&patch); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	group.ID = id
+	group := repository.TourGroup{
+		ID:            id,
+		GroupCode:     patch.GroupCode,
+		CoordinatorID: patch.CoordinatorID,
+		DriverName:    patch.DriverName,
+		DriverPhone:   patch.DriverPhone,
+		GuideName:     patch.GuideName,
+		GuidePhone:    patch.GuidePhone,
+		PeopleCount:   patch.PeopleCount,
+		Remark:        patch.Remark,
+	}
 
 	if err := h.service.UpdateTourGroup(&group); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -82,6 +101,23 @@ func (h *TourGroupHandler) UpdateTourGroup(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, group)
+}
+
+// RescheduleTourGroup 修改出发日期并联动更新需求和预订日期
+func (h *TourGroupHandler) RescheduleTourGroup(c *gin.Context) {
+	id, _ := strconv.Atoi(c.Param("id"))
+	var req struct {
+		StartDate string `json:"start_date" binding:"required"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	if err := h.service.RescheduleStartDate(id, req.StartDate); err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "rescheduled"})
 }
 
 // DeleteTourGroup 删除旅行团

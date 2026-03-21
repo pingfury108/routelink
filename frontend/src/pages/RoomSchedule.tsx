@@ -1,12 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import FullCalendar from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/daygrid'
 import interactionPlugin from '@fullcalendar/interaction'
 import type { DateClickArg } from '@fullcalendar/interaction'
 import zhCnLocale from '@fullcalendar/core/locales/zh-cn'
-import type { EventClickArg, EventInput } from '@fullcalendar/core'
 import { Link } from 'react-router-dom'
-import { roomsApi, type DailyGroupRoomStatus, type DailyHotelNeed } from '../api'
+import { roomsApi, type DailyGroupRoomStatus, type DailyHotelNeed, type DayGroupInfo } from '../api'
 import { useStrictSafeEffect } from '../hooks/useStrictSafeEffect'
 
 const getCurrentMonth = () => {
@@ -29,10 +28,14 @@ const sumByDay = (dayData: DailyHotelNeed[]) => {
   )
 }
 
+const toDateStr = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
 export function RoomSchedule() {
   const [month, setMonth] = useState(getCurrentMonth)
   const [city, setCity] = useState('')
   const [calendarData, setCalendarData] = useState<Record<string, DailyHotelNeed[]>>({})
+  const [calendarGroups, setCalendarGroups] = useState<Record<string, DayGroupInfo[]>>({})
   const [loading, setLoading] = useState(false)
 
   const [showDetailModal, setShowDetailModal] = useState(false)
@@ -48,9 +51,14 @@ export function RoomSchedule() {
   const loadCalendar = async () => {
     setLoading(true)
     try {
-      const cityFilter = city.trim()
-      const res = await roomsApi.getCalendarView(month, cityFilter || undefined)
-      setCalendarData(res.data || {})
+      const cityFilter = city.trim() || undefined
+      const [viewRes, groupsRes] = await Promise.all([
+        roomsApi.getCalendarView(month, cityFilter),
+        roomsApi.getCalendarGroups(month, cityFilter),
+      ])
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      setCalendarData((viewRes as any).data || viewRes || {})
+      setCalendarGroups(groupsRes || {})
     } catch (err) {
       console.error('Failed to load calendar:', err)
     } finally {
@@ -64,54 +72,20 @@ export function RoomSchedule() {
     setDetailLoading(true)
     setDetailError('')
     try {
-      const cityFilter = city.trim()
-      const list = await roomsApi.getDailyGroupStatus(date, cityFilter || undefined)
+      const cityFilter = city.trim() || undefined
+      const list = await roomsApi.getDailyGroupStatus(date, cityFilter)
       setDetailGroups(list || [])
     } catch (err) {
       console.error('Failed to load daily group status:', err)
-      setDetailError('加载当日调度明细失败，请确认后端已更新并重启服务')
+      setDetailError('加载当日调度明细失败')
       setDetailGroups([])
     } finally {
       setDetailLoading(false)
     }
   }
 
-  const calendarEvents = useMemo<EventInput[]>(() => {
-    return Object.entries(calendarData).flatMap(([date, dayData]) => {
-      const summary = sumByDay(dayData)
-      if (summary.groups <= 0) return []
-
-      return [
-        {
-          id: `${date}-summary`,
-          date,
-          title: `${summary.groups}团 ${summary.totalRooms}间`,
-          backgroundColor: summary.pendingRooms > 0 ? '#f59e0b' : '#16a34a',
-          borderColor: summary.pendingRooms > 0 ? '#f59e0b' : '#16a34a',
-          textColor: '#ffffff',
-          extendedProps: { targetDate: date },
-        },
-        {
-          id: `${date}-pending`,
-          date,
-          title: `已订 ${summary.bookedRooms} / 待订 ${summary.pendingRooms}`,
-          backgroundColor: '#1f2937',
-          borderColor: '#1f2937',
-          textColor: '#ffffff',
-          extendedProps: { targetDate: date },
-        },
-      ]
-    })
-  }, [calendarData])
-
   const onDateClick = (arg: DateClickArg) => {
     loadDailyDetails(arg.dateStr)
-  }
-
-  const onEventClick = (arg: EventClickArg) => {
-    const targetDate = String(arg.event.extendedProps.targetDate || arg.event.startStr).slice(0, 10)
-    if (!targetDate) return
-    loadDailyDetails(targetDate)
   }
 
   return (
@@ -159,11 +133,45 @@ export function RoomSchedule() {
               headerToolbar={false}
               fixedWeekCount={false}
               height="auto"
-              dayCellContent={(arg) => arg.dayNumberText.replace(/日$/, '')}
-              dayMaxEventRows={3}
-              events={calendarEvents}
+              events={[]}
               dateClick={onDateClick}
-              eventClick={onEventClick}
+              dayCellContent={(arg) => {
+                const dateStr = toDateStr(arg.date)
+                const dayData = calendarData[dateStr] || []
+                const groups = calendarGroups[dateStr] || []
+                const summary = sumByDay(dayData)
+                const hasPending = summary.pendingRooms > 0
+                // 路线去重
+                const routes = Array.from(new Set(groups.map((g) => g.route_name)))
+
+                return (
+                  <div className="w-full min-h-[4rem] p-1 cursor-pointer">
+                    <div className="flex justify-between items-start">
+                      <span className="text-sm font-medium">
+                        {arg.dayNumberText.replace(/日$/, '')}
+                      </span>
+                      {summary.groups > 0 && (
+                        <span className={`text-xs font-semibold px-1 rounded ${hasPending ? 'text-warning' : 'text-success'}`}>
+                          {summary.groups}团
+                          {hasPending ? ` ⚠${summary.pendingRooms}待` : ''}
+                        </span>
+                      )}
+                    </div>
+                    {routes.length > 0 && (
+                      <div className="mt-0.5 space-y-0.5">
+                        {routes.slice(0, 3).map((name, i) => (
+                          <div key={i} className="text-xs text-base-content/60 truncate leading-tight">
+                            · {name}
+                          </div>
+                        ))}
+                        {routes.length > 3 && (
+                          <div className="text-xs text-base-content/40">+{routes.length - 3} 更多</div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              }}
             />
           </div>
         </div>
@@ -171,16 +179,12 @@ export function RoomSchedule() {
 
       <div className="flex flex-wrap gap-4 text-sm">
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded" style={{ backgroundColor: '#16a34a' }}></div>
-          <span>无待订房间</span>
+          <span className="text-success font-semibold">N团</span>
+          <span className="text-base-content/70">全部已订</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded" style={{ backgroundColor: '#f59e0b' }}></div>
-          <span>存在待订房间</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded" style={{ backgroundColor: '#1f2937' }}></div>
-          <span>当日预订进度</span>
+          <span className="text-warning font-semibold">N团 ⚠M待</span>
+          <span className="text-base-content/70">存在待订房间</span>
         </div>
       </div>
 

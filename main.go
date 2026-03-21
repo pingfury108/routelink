@@ -219,6 +219,7 @@ func runServer(c *cli.Context) error {
 			rooms.GET("/daily-needs", roomHandler.GetDailyNeeds)
 			rooms.GET("/daily-group-status", roomHandler.GetDailyGroupStatus)
 			rooms.GET("/calendar", roomHandler.GetCalendarView)
+			rooms.GET("/calendar-groups", roomHandler.GetCalendarGroups)
 			rooms.GET("/available-hotels", roomHandler.GetAvailableHotels)
 			rooms.GET("/bookings", roomHandler.ListBookings)
 			rooms.POST("/bookings", roomHandler.CreateBooking)

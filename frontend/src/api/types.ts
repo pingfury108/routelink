@@ -108,6 +108,11 @@ export interface RoomBooking {
 }
 
 // 统计
+export interface DayGroupInfo {
+  group_code: string
+  route_name: string
+}
+
 export interface DailyHotelNeed {
   date: string
   city: string

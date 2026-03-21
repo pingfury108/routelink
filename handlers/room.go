@@ -77,6 +77,23 @@ func (h *RoomHandler) GetCalendarView(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": view})
 }
 
+// GetCalendarGroups 获取某月每天的团队/路线摘要
+func (h *RoomHandler) GetCalendarGroups(c *gin.Context) {
+	monthStr := c.Query("month")
+	city := c.Query("city")
+	if monthStr == "" {
+		monthStr = time.Now().Format("2006-01")
+	}
+
+	groups, err := h.service.GetCalendarGroups(monthStr, city)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": groups})
+}
+
 // GetAvailableHotels 获取某天某城市可用酒店
 func (h *RoomHandler) GetAvailableHotels(c *gin.Context) {
 	dateStr := c.Query("date")

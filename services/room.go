@@ -117,6 +117,59 @@ func (s *RoomService) GetDailyNeeds(date time.Time, cityFilter string) ([]*repos
 	return result, nil
 }
 
+// DayGroupInfo 某天某个团的简要信息
+type DayGroupInfo struct {
+	GroupCode string `json:"group_code"`
+	RouteName string `json:"route_name"`
+}
+
+// GetCalendarGroups 获取某月每天的团队/路线摘要
+func (s *RoomService) GetCalendarGroups(monthStr, city string) (map[string][]DayGroupInfo, error) {
+	month, err := time.Parse("2006-01", monthStr)
+	if err != nil {
+		return nil, err
+	}
+	monthPrefix := month.Format("2006-01") + "%"
+
+	type groupRow struct {
+		StayDate  string `xorm:"stay_date"`
+		GroupCode string `xorm:"group_code"`
+		RouteName string `xorm:"route_name"`
+	}
+
+	query := `
+		SELECT rr.stay_date, tg.group_code, r.name AS route_name
+		FROM room_requirements rr
+		JOIN tour_groups tg ON rr.tour_group_id = tg.id
+		JOIN routes r ON tg.route_id = r.id
+		JOIN waypoints wp ON rr.waypoint_id = wp.id
+		WHERE rr.stay_date LIKE ?`
+	args := []interface{}{monthPrefix}
+	if city != "" {
+		query += " AND wp.city = ?"
+		args = append(args, city)
+	}
+	query += " GROUP BY rr.stay_date, tg.id ORDER BY rr.stay_date"
+
+	var rows []groupRow
+	if err := database.Engine.SQL(query, args...).Find(&rows); err != nil {
+		return nil, err
+	}
+
+	result := make(map[string][]DayGroupInfo)
+	for _, row := range rows {
+		dateStr := row.StayDate
+		if len(dateStr) > 10 {
+			dateStr = dateStr[:10]
+		}
+		result[dateStr] = append(result[dateStr], DayGroupInfo{
+			GroupCode: row.GroupCode,
+			RouteName: row.RouteName,
+		})
+	}
+	return result, nil
+}
+
 // GetCalendarView 获取日历视图
 func (s *RoomService) GetCalendarView(monthStr, city string) (map[string][]*repository.DailyHotelNeed, error) {
 	// 解析月份
